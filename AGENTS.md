@@ -14,7 +14,7 @@ injection, plus overlay windows (`QuickJumpOverlay.kt`, `FocusHighlightOverlay.k
 
 Whenever you change `AccessibilityService.onKeyEvent`, `QuickJumpOverlay`,
 `FocusHighlightOverlay`, or anything else that intercepts hardware key events, verify it
-end-to-end on a real device or emulator before calling it done — these bugs don't show up in
+end-to-end on the real device plugged in over adb before calling it done (don't use an emulator) — these bugs don't show up in
 unit tests and `adb shell input keyevent` gives false negatives (it never reaches
 `onKeyEvent()`'s accessibility filter pipeline).
 
