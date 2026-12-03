@@ -5,7 +5,7 @@ import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dpadwarrior.betterdpad.BetterDpad
-import com.dpadwarrior.betterdpad.accessibility.FocusHighlightAppFilterMode
+import com.dpadwarrior.betterdpad.accessibility.AppFilterMode
 import com.dpadwarrior.betterdpad.accessibility.QuickJumpHintStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -49,6 +49,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         state.copy(quickJumpHintStyle = quickJumpHintStyle)
     }.combine(prefs.clickModeKeyCode) { state, clickModeKeyCode ->
         state.copy(clickModeKeyCode = clickModeKeyCode)
+    }.combine(prefs.touchLockKeyCode) { state, touchLockKeyCode ->
+        state.copy(touchLockKeyCode = touchLockKeyCode)
+    }.combine(prefs.touchLockAppFilterMode) { state, mode ->
+        state.copy(touchLockAppFilterMode = mode)
+    }.combine(prefs.touchLockAppList) { state, packages ->
+        state.copy(touchLockAppList = packages)
     }.combine(prefs.isFocusHighlightEnabled) { state, focusHighlightEnabled ->
         state.copy(focusHighlightEnabled = focusHighlightEnabled)
     }.combine(prefs.focusHighlightAppFilterMode) { state, mode ->
@@ -91,7 +97,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { prefs.setDpadModeEnabled(enabled) }
     }
 
-    fun setFocusHighlightAppFilterMode(mode: FocusHighlightAppFilterMode) {
+    fun setFocusHighlightAppFilterMode(mode: AppFilterMode) {
         viewModelScope.launch { prefs.setFocusHighlightAppFilterMode(mode) }
     }
 
@@ -136,6 +142,18 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setClickModeKeyCode(keyCode: Int?) {
         viewModelScope.launch { prefs.setClickModeKeyCode(keyCode) }
+    }
+
+    fun setTouchLockKeyCode(keyCode: Int?) {
+        viewModelScope.launch { prefs.setTouchLockKeyCode(keyCode) }
+    }
+
+    fun setTouchLockAppFilterMode(mode: AppFilterMode) {
+        viewModelScope.launch { prefs.setTouchLockAppFilterMode(mode) }
+    }
+
+    fun setTouchLockAppList(packages: Set<String>) {
+        viewModelScope.launch { prefs.setTouchLockAppList(packages) }
     }
 
     fun setDpadUp(keyCode: Int?) {

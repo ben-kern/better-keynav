@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.dpadwarrior.betterdpad.accessibility.AppFilterMode
 import com.dpadwarrior.betterdpad.accessibility.QuickJumpHintStyle
 import com.dpadwarrior.betterdpad.shizuku.ShizukuState
 import com.dpadwarrior.betterdpad.views.BetterDpadTheme
@@ -42,6 +43,8 @@ fun SettingsList(
     onQuickJumpChange: (Int?) -> Unit,
     onQuickJumpHintStyleChange: (QuickJumpHintStyle) -> Unit,
     onClickModeKeyChange: (Int?) -> Unit,
+    onTouchLockKeyChange: (Int?) -> Unit,
+    onNavigateToTouchLockAppFilter: () -> Unit,
     onFocusHighlightToggle: (Boolean) -> Unit,
     onNavigateToFocusHighlightAppFilter: () -> Unit,
     onDpadUpChange: (Int?) -> Unit,
@@ -110,6 +113,22 @@ fun SettingsList(
             description = "Labels every focusable element on screen - type its key to click it",
             keyCode = state.clickModeKeyCode,
             onChange = onClickModeKeyChange
+        )
+        HorizontalDivider()
+        KeyBindingListItem(
+            label = "Touch lock",
+            description = "Long-press this key to block or unblock the touchscreen. A short " +
+                "press still does what the key normally does",
+            keyCode = state.touchLockKeyCode,
+            onChange = onTouchLockKeyChange
+        )
+        HorizontalDivider()
+        ListItem(
+            headlineContent = { Text("Touch lock apps") },
+            supportingContent = {
+                Text(appFilterSummary(state.touchLockAppFilterMode, state.touchLockAppList.size))
+            },
+            modifier = Modifier.clickable(onClick = onNavigateToTouchLockAppFilter)
         )
         HorizontalDivider()
         QuickJumpHintStyleListItem(
@@ -246,6 +265,8 @@ private fun SettingsListPreviewDisabled() {
             onQuickJumpChange = {},
             onQuickJumpHintStyleChange = {},
             onClickModeKeyChange = {},
+            onTouchLockKeyChange = {},
+            onNavigateToTouchLockAppFilter = {},
             onFocusHighlightToggle = {},
             onNavigateToFocusHighlightAppFilter = {},
             onDpadUpChange = {},
@@ -289,6 +310,8 @@ private fun SettingsListPreviewWithBindings() {
             onQuickJumpChange = {},
             onQuickJumpHintStyleChange = {},
             onClickModeKeyChange = {},
+            onTouchLockKeyChange = {},
+            onNavigateToTouchLockAppFilter = {},
             onFocusHighlightToggle = {},
             onNavigateToFocusHighlightAppFilter = {},
             onDpadUpChange = {},
@@ -319,6 +342,8 @@ private fun SettingsListPreviewShizukuNeedsPermission() {
             onQuickJumpChange = {},
             onQuickJumpHintStyleChange = {},
             onClickModeKeyChange = {},
+            onTouchLockKeyChange = {},
+            onNavigateToTouchLockAppFilter = {},
             onFocusHighlightToggle = {},
             onNavigateToFocusHighlightAppFilter = {},
             onDpadUpChange = {},
@@ -458,3 +483,9 @@ private fun QuickJumpHintStyleListItem(
     }
 }
 
+private fun appFilterSummary(mode: AppFilterMode, count: Int): String = when {
+    mode == AppFilterMode.ALL_EXCEPT_SELECTED && count == 0 -> "Applies in all apps"
+    mode == AppFilterMode.ALL_EXCEPT_SELECTED -> "Applies in all apps except $count selected"
+    count == 0 -> "Applies in no apps - select some"
+    else -> "Applies only in $count selected app${if (count == 1) "" else "s"}"
+}
