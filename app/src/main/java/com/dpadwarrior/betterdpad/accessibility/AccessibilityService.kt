@@ -3,6 +3,7 @@ package com.dpadwarrior.betterdpad.accessibility
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.graphics.Rect
+import android.os.Build
 import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
@@ -50,6 +51,9 @@ class BetterDpadAccessibilityService : AccessibilityService() {
     private val dpadLeftKeyCode = AtomicReference<Int?>(null)
     private val dpadRightKeyCode = AtomicReference<Int?>(null)
     private val dpadSelectKeyCode = AtomicReference<Int?>(null)
+    private val openNotificationsKeyCode = AtomicReference<Int?>(null)
+    private val openQuickSettingsKeyCode = AtomicReference<Int?>(null)
+    private val dismissShadeKeyCode = AtomicReference<Int?>(null)
 
     // A focused input element has two states:
     //   1. Focused but not yet editing - button mappings stay active, keystrokes are not typed
@@ -358,6 +362,16 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                     return true
                 }
 
+                // System-wide actions (shade, quick settings) - work everywhere, including
+                // from inside System UI itself so the shade can be closed with the same keys.
+                val globalAction = globalActionFor(event.keyCode)
+                if (globalAction != null) {
+                    val performed = performGlobalAction(globalAction)
+                    Log.d("BetterDpad", "Global action $globalAction performed: $performed")
+                    rootNode.recycle()
+                    return true
+                }
+
                 // Jump to first focusable element (per-app override, then generic tree-walk).
                 // First/last/FAB are per-app navigation helpers; in System UI their keys pass
                 // through untouched.
@@ -424,6 +438,14 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         dpadLeftKeyCode.get() -> KeyEvent.KEYCODE_DPAD_LEFT
         dpadRightKeyCode.get() -> KeyEvent.KEYCODE_DPAD_RIGHT
         dpadSelectKeyCode.get() -> KeyEvent.KEYCODE_DPAD_CENTER
+        else -> null
+    }
+
+    private fun globalActionFor(keyCode: Int): Int? = when {
+        keyCode == openNotificationsKeyCode.get() -> GLOBAL_ACTION_NOTIFICATIONS
+        keyCode == openQuickSettingsKeyCode.get() -> GLOBAL_ACTION_QUICK_SETTINGS
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && keyCode == dismissShadeKeyCode.get() ->
+            GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE
         else -> null
     }
 
@@ -697,6 +719,9 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         serviceScope.launch { prefs.dpadLeftKeyCode.collect { dpadLeftKeyCode.set(it) } }
         serviceScope.launch { prefs.dpadRightKeyCode.collect { dpadRightKeyCode.set(it) } }
         serviceScope.launch { prefs.dpadSelectKeyCode.collect { dpadSelectKeyCode.set(it) } }
+        serviceScope.launch { prefs.openNotificationsKeyCode.collect { openNotificationsKeyCode.set(it) } }
+        serviceScope.launch { prefs.openQuickSettingsKeyCode.collect { openQuickSettingsKeyCode.set(it) } }
+        serviceScope.launch { prefs.dismissShadeKeyCode.collect { dismissShadeKeyCode.set(it) } }
     }
 
     override fun onDestroy() {

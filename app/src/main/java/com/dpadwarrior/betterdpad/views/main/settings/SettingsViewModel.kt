@@ -27,6 +27,14 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         prefs.dpadSelectKeyCode
     ) { up, down, left, right, select -> DpadKeyCodes(up, down, left, right, select) }
 
+    private val globalActionKeyCodes = combine(
+        prefs.openNotificationsKeyCode,
+        prefs.openQuickSettingsKeyCode,
+        prefs.dismissShadeKeyCode
+    ) { notifications, quickSettings, dismissShade ->
+        GlobalActionKeyCodes(notifications, quickSettings, dismissShade)
+    }
+
     val uiState = combine(
         prefs.isAppEnabled,
         prefs.isDebugModeEnabled,
@@ -56,6 +64,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             dpadLeft = codes.left,
             dpadRight = codes.right,
             dpadSelect = codes.select
+        )
+    }.combine(globalActionKeyCodes) { state, codes ->
+        state.copy(
+            openNotifications = codes.openNotifications,
+            openQuickSettings = codes.openQuickSettings,
+            dismissShade = codes.dismissShade
         )
     }.combine(shizukuKeyInjector.state) { state, shizukuState ->
         state.copy(shizukuState = shizukuState)
@@ -144,10 +158,28 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { prefs.setDpadSelectKeyCode(keyCode) }
     }
 
+    fun setOpenNotifications(keyCode: Int?) {
+        viewModelScope.launch { prefs.setOpenNotificationsKeyCode(keyCode) }
+    }
+
+    fun setOpenQuickSettings(keyCode: Int?) {
+        viewModelScope.launch { prefs.setOpenQuickSettingsKeyCode(keyCode) }
+    }
+
+    fun setDismissShade(keyCode: Int?) {
+        viewModelScope.launch { prefs.setDismissShadeKeyCode(keyCode) }
+    }
+
     fun requestShizukuPermission() {
         shizukuKeyInjector.requestPermission()
     }
 }
+
+private data class GlobalActionKeyCodes(
+    val openNotifications: Int?,
+    val openQuickSettings: Int?,
+    val dismissShade: Int?
+)
 
 private data class DpadKeyCodes(
     val up: Int?,

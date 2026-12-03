@@ -1,5 +1,6 @@
 package com.dpadwarrior.betterdpad.views.main.settings
 
+import android.os.Build
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -49,6 +50,9 @@ fun SettingsList(
     onDpadRightChange: (Int?) -> Unit,
     onDpadSelectChange: (Int?) -> Unit,
     onDpadModeToggle: (Boolean) -> Unit,
+    onOpenNotificationsChange: (Int?) -> Unit,
+    onOpenQuickSettingsChange: (Int?) -> Unit,
+    onDismissShadeChange: (Int?) -> Unit,
     onRequestShizukuPermission: () -> Unit
 ) {
     Column {
@@ -183,6 +187,32 @@ fun SettingsList(
             HorizontalDivider()
         }
         Text(
+            text = "System",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
+        KeyBindingListItem(
+            label = "Open notifications",
+            keyCode = state.openNotifications,
+            onChange = onOpenNotificationsChange
+        )
+        HorizontalDivider()
+        KeyBindingListItem(
+            label = "Open quick settings",
+            keyCode = state.openQuickSettings,
+            onChange = onOpenQuickSettingsChange
+        )
+        HorizontalDivider()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            KeyBindingListItem(
+                label = "Close notification shade",
+                keyCode = state.dismissShade,
+                onChange = onDismissShadeChange
+            )
+            HorizontalDivider()
+        }
+        Text(
             text = "Advanced",
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -224,6 +254,9 @@ private fun SettingsListPreviewDisabled() {
             onDpadRightChange = {},
             onDpadSelectChange = {},
             onDpadModeToggle = {},
+            onOpenNotificationsChange = {},
+            onOpenQuickSettingsChange = {},
+            onDismissShadeChange = {},
             onRequestShizukuPermission = {}
         )
     }
@@ -264,6 +297,9 @@ private fun SettingsListPreviewWithBindings() {
             onDpadRightChange = {},
             onDpadSelectChange = {},
             onDpadModeToggle = {},
+            onOpenNotificationsChange = {},
+            onOpenQuickSettingsChange = {},
+            onDismissShadeChange = {},
             onRequestShizukuPermission = {}
         )
     }
@@ -291,6 +327,9 @@ private fun SettingsListPreviewShizukuNeedsPermission() {
             onDpadRightChange = {},
             onDpadSelectChange = {},
             onDpadModeToggle = {},
+            onOpenNotificationsChange = {},
+            onOpenQuickSettingsChange = {},
+            onDismissShadeChange = {},
             onRequestShizukuPermission = {}
         )
     }
