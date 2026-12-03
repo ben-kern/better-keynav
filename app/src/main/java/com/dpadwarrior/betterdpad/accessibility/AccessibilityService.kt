@@ -12,6 +12,12 @@ import android.view.accessibility.AccessibilityWindowInfo
 import com.dpadwarrior.betterdpad.BetterDpad
 import com.dpadwarrior.betterdpad.accessibility.appconfigs.AppAccessibilityConfig
 import com.dpadwarrior.betterdpad.accessibility.appconfigs.AppConfigLoader
+import com.dpadwarrior.betterdpad.accessibility.hints.AccessibilityNodeHintSource
+import com.dpadwarrior.betterdpad.accessibility.hints.HintTarget
+import com.dpadwarrior.betterdpad.accessibility.hints.HintTargetCollector
+import com.dpadwarrior.betterdpad.accessibility.hints.HintWindow
+import com.dpadwarrior.betterdpad.accessibility.hints.toHintBounds
+import com.dpadwarrior.betterdpad.accessibility.hints.toRect
 import com.dpadwarrior.betterdpad.shizuku.ShizukuKeyInjector
 import com.dpadwarrior.betterdpad.shizuku.ShizukuState
 import java.util.concurrent.atomic.AtomicBoolean
@@ -86,9 +92,8 @@ class BetterDpadAccessibilityService : AccessibilityService() {
 
     // Non-null while Quick Jump mode is active. Only touched from onKeyEvent/onAccessibilityEvent,
     // which the platform always calls on the service's main thread, so no synchronization needed.
-    // Holds every focusable target across all pages; a digit press jumps within the current page.
-    private data class QuickJumpTarget(val node: AccessibilityNodeInfo, val boundsInScreen: Rect)
-    private var quickJumpTargets: List<QuickJumpTarget>? = null
+    // Holds every hint target across all pages; a hint press acts within the current page.
+    private var quickJumpTargets: List<HintTarget<AccessibilityNodeInfo>>? = null
     private var quickJumpPageIndex: Int = 0
     private var activeHintAction: HintAction = HintAction.FOCUS
 
@@ -411,8 +416,8 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                 // type a number + confirm to jump straight to it.
                 val quickJumpKey = quickJumpKeyCode.get()
                 if (quickJumpKey != null && event.keyCode == quickJumpKey) {
+                    // rootNode isn't recycled: it may itself be one of the held hint targets.
                     enterQuickJump(rootNode, HintAction.FOCUS)
-                    rootNode.recycle()
                     return true
                 }
 
@@ -420,8 +425,8 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                 // clicks the target instead of moving focus to it.
                 val clickModeKey = clickModeKeyCode.get()
                 if (clickModeKey != null && event.keyCode == clickModeKey) {
+                    // rootNode isn't recycled: it may itself be one of the held hint targets.
                     enterQuickJump(rootNode, HintAction.CLICK)
-                    rootNode.recycle()
                     return true
                 }
             }
@@ -519,26 +524,48 @@ class BetterDpadAccessibilityService : AccessibilityService() {
 
     private fun enterQuickJump(rootNode: AccessibilityNodeInfo, action: HintAction) {
         activeHintAction = action
-        val focusables = mutableListOf<AccessibilityNodeInfo>()
-        collectFocusables(rootNode, focusables)
-
-        val visible = focusables.filter { it.isVisibleToUser }
-        focusables.filterNot { it.isVisibleToUser }.forEach { it.recycle() }
-
-        // Bucket by row (tolerating small alignment differences within the same visual row) so
-        // numbering reads top-to-bottom, then left-to-right - matching how a user scans a screen.
+        // Click Mode also labels clickable-but-not-focusable nodes (QS tiles, notification
+        // actions, PIN pad keys); Quick Jump can only move input focus to focusable ones.
         val rowBucketPx = (32 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
-        val targets = visible.map { node ->
-            val bounds = Rect()
-            node.getBoundsInScreen(bounds)
-            QuickJumpTarget(node, bounds)
-        }.sortedWith(compareBy({ it.boundsInScreen.top / rowBucketPx }, { it.boundsInScreen.left }))
+        val targets = HintTargetCollector(AccessibilityNodeHintSource, rowBucketPx)
+            .collect(hintWindows(rootNode), includeClickable = action == HintAction.CLICK)
         if (targets.isEmpty()) return
 
         quickJumpTargets = targets
         quickJumpPageIndex = 0
         showQuickJumpPage()
         Log.d("BetterDpad", "Quick Jump entered with ${targets.size} targets over ${quickJumpPageCount()} page(s)")
+    }
+
+    /**
+     * The active window plus any System UI windows (heads-up notifications, status bar) on
+     * screen alongside it, for [HintTargetCollector]. Needs flagRetrieveInteractiveWindows.
+     */
+    private fun hintWindows(activeRoot: AccessibilityNodeInfo): List<HintWindow<AccessibilityNodeInfo>> {
+        val result = mutableListOf<HintWindow<AccessibilityNodeInfo>>()
+        var activeFound = false
+        val windowList = windows
+        for (window in windowList) {
+            val bounds = Rect().also(window::getBoundsInScreen).toHintBounds()
+            if (window.id == activeRoot.windowId) {
+                result += HintWindow(activeRoot, isActive = true, isSystemUi = false, window.layer, bounds)
+                activeFound = true
+            } else if (window.type == AccessibilityWindowInfo.TYPE_SYSTEM) {
+                val root = window.root ?: continue
+                if (root.packageName == SYSTEM_UI_PACKAGE) {
+                    result += HintWindow(root, isActive = false, isSystemUi = true, window.layer, bounds)
+                }
+            }
+        }
+        windowList.forEach { it.recycle() }
+        if (!activeFound) {
+            val bounds = Rect().also(activeRoot::getBoundsInScreen).toHintBounds()
+            result += HintWindow(activeRoot, isActive = true, isSystemUi = false, Int.MIN_VALUE, bounds)
+        }
+        Log.d("BetterDpad", "Hint windows: " + result.joinToString {
+            "${it.root.packageName}(active=${it.isActive}, layer=${it.layer}, ${it.bounds})"
+        })
+        return result
     }
 
     private fun exitQuickJump() {
@@ -563,7 +590,7 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         val pageSize = quickJumpPageSize
         val pageStart = quickJumpPageIndex * pageSize
         val pageTargets = targets.subList(pageStart, (pageStart + pageSize).coerceAtMost(targets.size))
-        val labels = pageTargets.mapIndexed { index, target -> quickJumpHintLabel(index) to target.boundsInScreen }
+        val labels = pageTargets.mapIndexed { index, target -> quickJumpHintLabel(index) to target.bounds.toRect() }
         quickJumpOverlay.show(labels, quickJumpPageIndex + 1, quickJumpPageCount())
     }
 
