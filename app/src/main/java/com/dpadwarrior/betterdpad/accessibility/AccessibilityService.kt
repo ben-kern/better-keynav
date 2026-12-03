@@ -119,10 +119,15 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         when (event?.eventType) {
             AccessibilityEvent.TYPE_VIEW_FOCUSED -> {
                 event.source?.let { source ->
-                    val currentFocusedViewInfo = "App: ${source.packageName}, " +
+                    // Never log System UI node details: on the bouncer they name PIN keys.
+                    val currentFocusedViewInfo = if (source.packageName == SYSTEM_UI_PACKAGE) {
+                        "App: $SYSTEM_UI_PACKAGE"
+                    } else {
+                        "App: ${source.packageName}, " +
                             "View: ${source.className}, " +
                             "Content-Description: ${source.contentDescription}, " +
                             "ID: ${source.viewIdResourceName}"
+                    }
 
                     Log.d("BetterDpad", "Current focused view: $currentFocusedViewInfo")
 
@@ -133,11 +138,14 @@ class BetterDpadAccessibilityService : AccessibilityService() {
             }
             AccessibilityEvent.TYPE_VIEW_CLICKED -> {
                 event.source?.let { source ->
-                    val clickedViewInfo = "App: ${source.packageName}, " +
-                            "View: ${source.className}, " +
-                            "Content-Description: ${source.contentDescription}, " +
-                            "ID: ${source.viewIdResourceName}"
-                    Log.d("BetterDpad", "Clicked view: $clickedViewInfo")
+                    // Never log System UI node details: on the bouncer they name PIN keys.
+                    if (source.packageName != SYSTEM_UI_PACKAGE) {
+                        val clickedViewInfo = "App: ${source.packageName}, " +
+                                "View: ${source.className}, " +
+                                "Content-Description: ${source.contentDescription}, " +
+                                "ID: ${source.viewIdResourceName}"
+                        Log.d("BetterDpad", "Clicked view: $clickedViewInfo")
+                    }
                     source.recycle()
                 }
             }
@@ -659,7 +667,13 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         val targets = quickJumpTargets ?: return
         val index = quickJumpPageIndex * quickJumpPageSize + hintIndex
         val target = targets.getOrNull(index)
-        Log.d("BetterDpad", "Quick Jump hint $hintIndex on page $quickJumpPageIndex -> $target")
+        // System UI targets are logged without hint index or node details - on the bouncer
+        // either would reveal which PIN key was pressed.
+        if (target?.node?.packageName == SYSTEM_UI_PACKAGE) {
+            Log.d("BetterDpad", "Quick Jump acted on a System UI target")
+        } else {
+            Log.d("BetterDpad", "Quick Jump hint $hintIndex on page $quickJumpPageIndex -> $target")
+        }
         val action = when (activeHintAction) {
             HintAction.FOCUS -> AccessibilityNodeInfo.ACTION_FOCUS
             HintAction.CLICK -> AccessibilityNodeInfo.ACTION_CLICK
