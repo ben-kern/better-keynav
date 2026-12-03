@@ -27,6 +27,8 @@ class BetterDpadAccessibilityService : AccessibilityService() {
     companion object {
         // Set to true while a key binding dialog is open so all keys pass through to the UI.
         @Volatile var isCapturingKey = false
+
+        private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
     }
 
     private var lastFocusedViewInfo: String? = null
@@ -231,10 +233,21 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                 return true
             }
 
-            // Should not intercept if user is interacting with system UI
-            if (rootNode.packageName == "com.android.systemui") {
-                Log.d("BetterDpad", "System UI is active. Skipping interception")
-                return super.onKeyEvent(event)
+            // System UI (notification shade, lockscreen/bouncer) gets Quick Jump, Click Mode
+            // and d-pad remap, but not the per-app first/last/FAB bindings below. While one of
+            // its text fields is focused - the lockscreen password field, a notification's
+            // inline reply - every key passes through untouched: typing a credential must never
+            // be hijacked by remap or a hint toggle, and there's no Enter-to-edit step there.
+            val isSystemUi = rootNode.packageName == SYSTEM_UI_PACKAGE
+            if (isSystemUi) {
+                val focused = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+                val editableFocused = focused?.isEditable == true
+                focused?.recycle()
+                if (editableFocused) {
+                    Log.d("BetterDpad", "System UI text field focused. Skipping interception")
+                    rootNode.recycle()
+                    return super.onKeyEvent(event)
+                }
             }
 
             // Input Mode, state 2 of a focused input element (state 1 is "focused, mappings
@@ -346,8 +359,10 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                 }
 
                 // Jump to first focusable element (per-app override, then generic tree-walk).
+                // First/last/FAB are per-app navigation helpers; in System UI their keys pass
+                // through untouched.
                 val firstKey = jumpToFirstKeyCode.get()
-                if (firstKey != null && event.keyCode == firstKey) {
+                if (!isSystemUi && firstKey != null && event.keyCode == firstKey) {
                     val firstFocusableNode =
                         appConfig?.getElementOverride(AppAccessibilityConfig.ElementType.FIRST, rootNode)
                             ?: findFirstFocusable(rootNode)
@@ -359,7 +374,7 @@ class BetterDpadAccessibilityService : AccessibilityService() {
 
                 // Jump to last focusable element (per-app override, then generic tree-walk).
                 val lastKey = jumpToLastKeyCode.get()
-                if (lastKey != null && event.keyCode == lastKey) {
+                if (!isSystemUi && lastKey != null && event.keyCode == lastKey) {
                     val lastFocusableNode =
                         appConfig?.getElementOverride(AppAccessibilityConfig.ElementType.LAST, rootNode)
                             ?: findLastFocusable(rootNode)
@@ -371,7 +386,7 @@ class BetterDpadAccessibilityService : AccessibilityService() {
 
                 // Jump to FAB (per-app).
                 val fabKey = jumpToFabKeyCode.get()
-                if (fabKey != null && event.keyCode == fabKey) {
+                if (!isSystemUi && fabKey != null && event.keyCode == fabKey) {
                     val handled = appConfig?.focusFab(rootNode) ?: false
                     rootNode.recycle()
                     if (handled) return true
