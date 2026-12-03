@@ -1,6 +1,6 @@
 package com.dpadwarrior.betterdpad.views.main.settings
 
-import com.dpadwarrior.betterdpad.accessibility.FocusHighlightAppFilterMode
+import com.dpadwarrior.betterdpad.accessibility.AppFilterMode
 import com.dpadwarrior.betterdpad.accessibility.QuickJumpHintStyle
 import com.dpadwarrior.betterdpad.shizuku.ShizukuState
 
@@ -8,7 +8,7 @@ data class SettingsState(
     val appEnabled: Boolean = true,
     val debugMode: Boolean = false,
     val focusHighlightEnabled: Boolean = false,
-    val focusHighlightAppFilterMode: FocusHighlightAppFilterMode = FocusHighlightAppFilterMode.ALL_EXCEPT_SELECTED,
+    val focusHighlightAppFilterMode: AppFilterMode = AppFilterMode.ALL_EXCEPT_SELECTED,
     val focusHighlightAppList: Set<String> = emptySet(),
     val dpadModeEnabled: Boolean = true,
     val jumpToFirst: Int? = null,
@@ -17,6 +17,9 @@ data class SettingsState(
     val quickJump: Int? = null,
     val quickJumpHintStyle: QuickJumpHintStyle = QuickJumpHintStyle.NUMBERS,
     val clickModeKeyCode: Int? = null,
+    val touchLockKeyCode: Int? = null,
+    val touchLockAppFilterMode: AppFilterMode = AppFilterMode.ALL_EXCEPT_SELECTED,
+    val touchLockAppList: Set<String> = emptySet(),
     val dpadUp: Int? = null,
     val dpadDown: Int? = null,
     val dpadLeft: Int? = null,

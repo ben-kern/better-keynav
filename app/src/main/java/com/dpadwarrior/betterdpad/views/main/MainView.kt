@@ -22,10 +22,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dpadwarrior.betterdpad.accessibility.BetterDpadAccessibilityService
 import com.dpadwarrior.betterdpad.views.BetterDpadTheme
-import com.dpadwarrior.betterdpad.views.main.settings.FocusHighlightAppFilterScreen
+import com.dpadwarrior.betterdpad.views.main.settings.AppFilterScreen
 import com.dpadwarrior.betterdpad.views.main.settings.SettingsViewModel
 
-private enum class Screen { MAIN, FOCUS_HIGHLIGHT_APP_FILTER }
+private enum class Screen { MAIN, FOCUS_HIGHLIGHT_APP_FILTER, TOUCH_LOCK_APP_FILTER }
 
 class MainView : ComponentActivity() {
     private val settingsViewModel: SettingsViewModel by viewModels()
@@ -66,6 +66,8 @@ class MainView : ComponentActivity() {
                         onQuickJumpChange = settingsViewModel::setQuickJump,
                         onQuickJumpHintStyleChange = settingsViewModel::setQuickJumpHintStyle,
                         onClickModeKeyChange = settingsViewModel::setClickModeKeyCode,
+                        onTouchLockKeyChange = settingsViewModel::setTouchLockKeyCode,
+                        onNavigateToTouchLockAppFilter = { screen = Screen.TOUCH_LOCK_APP_FILTER },
                         onFocusHighlightToggle = settingsViewModel::setFocusHighlightEnabled,
                         onNavigateToFocusHighlightAppFilter = { screen = Screen.FOCUS_HIGHLIGHT_APP_FILTER },
                         onDpadUpChange = settingsViewModel::setDpadUp,
@@ -76,11 +78,24 @@ class MainView : ComponentActivity() {
                         onDpadModeToggle = settingsViewModel::setDpadModeEnabled,
                         onRequestShizukuPermission = settingsViewModel::requestShizukuPermission
                     )
-                    Screen.FOCUS_HIGHLIGHT_APP_FILTER -> FocusHighlightAppFilterScreen(
+                    Screen.FOCUS_HIGHLIGHT_APP_FILTER -> AppFilterScreen(
+                        title = "Focus highlight apps",
+                        modeDescription = "Which apps the highlight applies to",
                         mode = settingsState.focusHighlightAppFilterMode,
                         onModeChange = settingsViewModel::setFocusHighlightAppFilterMode,
                         selectedPackages = settingsState.focusHighlightAppList,
                         onSelectedPackagesChange = settingsViewModel::setFocusHighlightAppList,
+                        loadInstalledApps = settingsViewModel::loadInstalledApps,
+                        onBack = { screen = Screen.MAIN }
+                    )
+                    Screen.TOUCH_LOCK_APP_FILTER -> AppFilterScreen(
+                        title = "Touch lock apps",
+                        modeDescription = "Which apps touch lock applies to - in the others, " +
+                            "touch keeps working while the lock is on",
+                        mode = settingsState.touchLockAppFilterMode,
+                        onModeChange = settingsViewModel::setTouchLockAppFilterMode,
+                        selectedPackages = settingsState.touchLockAppList,
+                        onSelectedPackagesChange = settingsViewModel::setTouchLockAppList,
                         loadInstalledApps = settingsViewModel::loadInstalledApps,
                         onBack = { screen = Screen.MAIN }
                     )

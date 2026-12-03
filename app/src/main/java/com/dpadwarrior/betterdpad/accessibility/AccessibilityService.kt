@@ -3,9 +3,16 @@ package com.dpadwarrior.betterdpad.accessibility
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import android.os.Build
+import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import com.dpadwarrior.betterdpad.BetterDpad
@@ -35,7 +42,7 @@ class BetterDpadAccessibilityService : AccessibilityService() {
     private val appEnabled = AtomicBoolean(true)
     private val debugModeEnabled = AtomicBoolean(false)
     private val focusHighlightEnabled = AtomicBoolean(false)
-    private val focusHighlightAppFilterMode = AtomicReference(FocusHighlightAppFilterMode.ALL_EXCEPT_SELECTED)
+    private val focusHighlightAppFilterMode = AtomicReference(AppFilterMode.ALL_EXCEPT_SELECTED)
     private val focusHighlightAppList = AtomicReference<Set<String>>(emptySet())
     private val dpadModeEnabled = AtomicBoolean(true)
     private val jumpToFirstKeyCode = AtomicReference<Int?>(null)
@@ -43,6 +50,9 @@ class BetterDpadAccessibilityService : AccessibilityService() {
     private val jumpToFabKeyCode = AtomicReference<Int?>(null)
     private val quickJumpKeyCode = AtomicReference<Int?>(null)
     private val clickModeKeyCode = AtomicReference<Int?>(null)
+    private val touchLockKeyCode = AtomicReference<Int?>(null)
+    private val touchLockAppFilterMode = AtomicReference(AppFilterMode.ALL_EXCEPT_SELECTED)
+    private val touchLockAppList = AtomicReference<Set<String>>(emptySet())
     private val dpadUpKeyCode = AtomicReference<Int?>(null)
     private val dpadDownKeyCode = AtomicReference<Int?>(null)
     private val dpadLeftKeyCode = AtomicReference<Int?>(null)
@@ -75,6 +85,42 @@ class BetterDpadAccessibilityService : AccessibilityService() {
     private val focusHighlightOverlay by lazy { FocusHighlightOverlay(this) }
     private val inputModeOverlay by lazy { InputModeOverlay(this) }
     private val quickJumpOverlay by lazy { QuickJumpOverlay(this) }
+    private val touchLockOverlay by lazy { TouchLockOverlay(this) }
+
+    // Toast-style status pill for Touch Lock on/off (see StatusToastOverlay for why not a real
+    // Toast). Blocked touches deliberately show nothing - a pill on every tap is just noise.
+    private val statusToastOverlay by lazy { StatusToastOverlay(this) }
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    // Touch Lock long-press detection. The accessibility key filter only ever sees the physical
+    // DOWN and UP - key repeats are synthesized later by InputDispatcher, after the filter - so
+    // "held long enough" has to be a timer started on DOWN rather than a repeatCount check.
+    // The DOWN is withheld until we know which gesture it is: if the timer fires first it was a
+    // long press (toggle the lock, swallow the UP); if the UP arrives first it was a short press,
+    // replayed through the normal pipeline so the key keeps its usual behavior.
+    // Only touched on the main thread (onKeyEvent + mainHandler), so no synchronization needed.
+    private var touchLockPendingDown: KeyEvent? = null
+    private var touchLockLongPressFired = false
+    private val touchLockLongPressRunnable = Runnable {
+        touchLockPendingDown = null
+        touchLockLongPressFired = true
+        setTouchLocked(!touchLockEngaged)
+    }
+
+    // Whether the user has Touch Lock switched on. The overlay is only actually up while this is
+    // true AND the foreground app is one the lock applies to (per the app filter) - switching to
+    // an excluded app steps the overlay aside, coming back puts it up again. Main thread only.
+    private var touchLockEngaged = false
+    private var touchLockForegroundPackage: String? = null
+
+    // Whether touches are currently being blocked, and by which mechanism. Preferred (API 34+):
+    // claim touchscreen MotionEvents at the accessibility input filter, so no window ever sees
+    // the touch - crucially, the display never enters touch mode, so the foreground app keeps
+    // its D-pad focus. Fallback: the full-screen TouchLockOverlay, which blocks touches just as
+    // well but, being the window that receives them, flips the display into touch mode and the
+    // app loses its focus highlight.
+    private var touchBlockingActive = false
+    private var touchBlockingViaInputFilter = false
     private val shizukuKeyInjector: ShizukuKeyInjector
         get() = (application as BetterDpad).shizukuKeyInjector
 
@@ -141,6 +187,10 @@ class BetterDpadAccessibilityService : AccessibilityService() {
             // auto-focuses its text field pops the keyboard, without waiting for a keystroke.
             AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
                 if (appEnabled.get()) syncInputModeWithIme()
+                if (touchLockEngaged) refreshTouchLockForApp()
+            }
+            AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
+                if (touchLockEngaged) refreshTouchLockForApp()
             }
         }
     }
@@ -191,8 +241,8 @@ class BetterDpadAccessibilityService : AccessibilityService() {
     private fun isFocusHighlightAllowedFor(packageName: CharSequence?): Boolean {
         val inList = packageName?.toString() in focusHighlightAppList.get()
         return when (focusHighlightAppFilterMode.get()) {
-            FocusHighlightAppFilterMode.ALL_EXCEPT_SELECTED -> !inList
-            FocusHighlightAppFilterMode.ONLY_SELECTED -> inList
+            AppFilterMode.ALL_EXCEPT_SELECTED -> !inList
+            AppFilterMode.ONLY_SELECTED -> inList
         }
     }
 
@@ -211,6 +261,166 @@ class BetterDpadAccessibilityService : AccessibilityService() {
             return super.onKeyEvent(event)
         }
 
+        if (handleTouchLockKey(event)) return true
+
+        return handleKeyEvent(event)
+    }
+
+    /**
+     * Long-press detection for the Touch Lock binding - see [touchLockPendingDown]. Returns true
+     * if the event was consumed here (including a short press that was replayed).
+     */
+    private fun handleTouchLockKey(event: KeyEvent): Boolean {
+        val lockKey = touchLockKeyCode.get() ?: return false
+        if (event.keyCode != lockKey) return false
+
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> {
+                // Leave typing alone: in Input Mode a held key should repeat its character,
+                // not toggle the lock. Only gate the start of a press, so an UP whose DOWN we
+                // already withheld is still resolved below.
+                if (touchLockPendingDown == null && !touchLockLongPressFired) {
+                    if (isInputModeActive) return false
+                    touchLockPendingDown = KeyEvent(event)
+                    mainHandler.postDelayed(
+                        touchLockLongPressRunnable,
+                        ViewConfiguration.getLongPressTimeout().toLong()
+                    )
+                }
+                return true
+            }
+            KeyEvent.ACTION_UP -> {
+                mainHandler.removeCallbacks(touchLockLongPressRunnable)
+                if (touchLockLongPressFired) {
+                    touchLockLongPressFired = false
+                    return true
+                }
+                // No withheld DOWN (e.g. the DOWN went through in Input Mode): not ours.
+                val down = touchLockPendingDown ?: return false
+                touchLockPendingDown = null
+                replayShortPress(down, event)
+                return true
+            }
+        }
+        return false
+    }
+
+    /**
+     * A short press of the Touch Lock key keeps the key's normal meaning: run it through the
+     * regular pipeline (so it still triggers any other BetterDpad binding on the same key), and
+     * if nothing there wants it, forward it to the foreground app via Shizuku. Without Shizuku
+     * there's no way to un-swallow a key from an accessibility service, so the press is dropped.
+     */
+    private fun replayShortPress(down: KeyEvent, up: KeyEvent) {
+        val consumed = handleKeyEvent(down)
+        handleKeyEvent(up)
+        if (consumed) return
+        if (shizukuKeyInjector.state.value == ShizukuState.READY) {
+            Log.d("BetterDpad", "Touch lock key short press forwarded to app: ${down.keyCode}")
+            shizukuKeyInjector.sendKeyEvent(down.keyCode)
+        } else {
+            Log.d("BetterDpad", "Touch lock key short press dropped (Shizuku not ready)")
+        }
+    }
+
+    private fun setTouchLocked(locked: Boolean) {
+        if (locked == touchLockEngaged) return
+        touchLockEngaged = locked
+        if (locked) touchLockForegroundPackage = currentForegroundPackage()
+        syncTouchBlocking()
+        showTouchLockToast(
+            when {
+                !locked -> "Touch unlocked"
+                touchBlockingActive -> "Touch locked. Hold ${touchLockKeyName()} to unlock"
+                else -> "Touch lock on - paused in this app"
+            }
+        )
+        Log.d("BetterDpad", "Touch lock ${if (locked) "enabled" else "disabled"}")
+    }
+
+    private fun touchLockKeyName(): String =
+        touchLockKeyCode.get()?.let { KeyEvent.keyCodeToString(it).removePrefix("KEYCODE_") }
+            ?: "the touch lock key"
+
+    /** Re-checks the foreground app after a window change and blocks/unblocks touch to match. */
+    private fun refreshTouchLockForApp() {
+        val packageName = currentForegroundPackage() ?: return
+        if (packageName == touchLockForegroundPackage) return
+        touchLockForegroundPackage = packageName
+        syncTouchBlocking()
+    }
+
+    // System UI (shade, volume dialog, ...) can take the active window without the user having
+    // left their app, so it's ignored rather than treated as an app switch - otherwise the lock
+    // would flicker on/off with every system panel.
+    private fun currentForegroundPackage(): String? {
+        val root = rootInActiveWindow ?: return touchLockForegroundPackage
+        val packageName = root.packageName?.toString()
+        root.recycle()
+        if (packageName == null || packageName == "com.android.systemui") return touchLockForegroundPackage
+        return packageName
+    }
+
+    private fun syncTouchBlocking() {
+        val shouldBlock = touchLockEngaged && isTouchLockAppliedTo(touchLockForegroundPackage)
+        if (shouldBlock == touchBlockingActive) return
+        touchBlockingActive = shouldBlock
+        if (shouldBlock) {
+            touchBlockingViaInputFilter = canBlockTouchViaInputFilter()
+            if (touchBlockingViaInputFilter) setTouchscreenInterception(true) else touchLockOverlay.show()
+        } else {
+            if (touchBlockingViaInputFilter) setTouchscreenInterception(false) else touchLockOverlay.hide()
+        }
+        Log.d(
+            "BetterDpad",
+            "Touch blocking ${if (shouldBlock) "on" else "off"} for $touchLockForegroundPackage " +
+                "(${if (touchBlockingViaInputFilter) "input filter" else "overlay"})"
+        )
+    }
+
+    // The input filter only hands touchscreen events to services while touch exploration
+    // (TalkBack) is off - with it on, the claim would silently not apply, so use the overlay.
+    private fun canBlockTouchViaInputFilter(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
+        val accessibilityManager = getSystemService(ACCESSIBILITY_SERVICE) as AccessibilityManager
+        return !accessibilityManager.isTouchExplorationEnabled
+    }
+
+    private fun setTouchscreenInterception(enabled: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+        val info = serviceInfo ?: return
+        info.motionEventSources = if (enabled) InputDevice.SOURCE_TOUCHSCREEN else 0
+        serviceInfo = info
+    }
+
+    // Only called while touchscreen interception is on (API 34+): every touch is consumed here.
+    override fun onMotionEvent(event: MotionEvent) {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            Log.d("BetterDpad", "Touch blocked by touch lock")
+        }
+    }
+
+    private fun isTouchLockAppliedTo(packageName: String?): Boolean {
+        val inList = packageName != null && packageName in touchLockAppList.get()
+        return when (touchLockAppFilterMode.get()) {
+            AppFilterMode.ALL_EXCEPT_SELECTED -> !inList
+            AppFilterMode.ONLY_SELECTED -> inList
+        }
+    }
+
+    private fun showTouchLockToast(message: String) {
+        statusToastOverlay.show(message)
+    }
+
+    private fun cancelTouchLock() {
+        mainHandler.removeCallbacks(touchLockLongPressRunnable)
+        touchLockPendingDown = null
+        touchLockLongPressFired = false
+        if (touchLockEngaged) setTouchLocked(false)
+    }
+
+    /** The regular key pipeline. Returns true if the event was consumed. */
+    private fun handleKeyEvent(event: KeyEvent): Boolean {
         rootInActiveWindow?.let { rootNode ->
             // Quick Jump is modal: once active it owns every subsequent key event (digits,
             // paging, cancel) until it jumps or is cancelled/toggled off again.
@@ -661,6 +871,7 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                 isInputModeActive = false
                 inputModeFromIme = false
                 inputModeOverlay.hide()
+                cancelTouchLock()
             }
         } }
         serviceScope.launch { prefs.isDebugModeEnabled.collect { debugModeEnabled.set(it) } }
@@ -677,6 +888,18 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         serviceScope.launch { prefs.quickJumpKeyCode.collect { quickJumpKeyCode.set(it) } }
         serviceScope.launch { prefs.quickJumpHintStyle.collect { quickJumpHintStyle.set(it) } }
         serviceScope.launch { prefs.clickModeKeyCode.collect { clickModeKeyCode.set(it) } }
+        serviceScope.launch { prefs.touchLockAppFilterMode.collect {
+            touchLockAppFilterMode.set(it)
+            syncTouchBlocking()
+        } }
+        serviceScope.launch { prefs.touchLockAppList.collect {
+            touchLockAppList.set(it)
+            syncTouchBlocking()
+        } }
+        serviceScope.launch { prefs.touchLockKeyCode.collect { keyCode ->
+            // Never leave the screen locked with no key that can unlock it.
+            if (keyCode != touchLockKeyCode.getAndSet(keyCode)) cancelTouchLock()
+        } }
         serviceScope.launch { prefs.dpadUpKeyCode.collect { dpadUpKeyCode.set(it) } }
         serviceScope.launch { prefs.dpadDownKeyCode.collect { dpadDownKeyCode.set(it) } }
         serviceScope.launch { prefs.dpadLeftKeyCode.collect { dpadLeftKeyCode.set(it) } }
@@ -689,6 +912,9 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         focusHighlightOverlay.hide()
         exitQuickJump()
         inputModeOverlay.hide()
+        mainHandler.removeCallbacks(touchLockLongPressRunnable)
+        touchLockOverlay.hide()
+        statusToastOverlay.hide()
         serviceScope.cancel()
     }
 
