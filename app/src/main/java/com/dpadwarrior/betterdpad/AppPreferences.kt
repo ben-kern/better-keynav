@@ -9,7 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.dpadwarrior.betterdpad.accessibility.FocusHighlightAppFilterMode
+import com.dpadwarrior.betterdpad.accessibility.AppFilterMode
 import com.dpadwarrior.betterdpad.accessibility.QuickJumpHintStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -32,6 +32,9 @@ class AppPreferences(context: Context) {
     private val QUICK_JUMP_KEY_CODE = intPreferencesKey("quick_jump_key_code")
     private val QUICK_JUMP_HINT_STYLE = stringPreferencesKey("quick_jump_hint_style")
     private val CLICK_MODE_KEY_CODE = intPreferencesKey("click_mode_key_code")
+    private val TOUCH_LOCK_KEY_CODE = intPreferencesKey("touch_lock_key_code")
+    private val TOUCH_LOCK_APP_FILTER_MODE = stringPreferencesKey("touch_lock_app_filter_mode")
+    private val TOUCH_LOCK_APP_LIST = stringSetPreferencesKey("touch_lock_app_list")
     private val DPAD_UP_KEY_CODE = intPreferencesKey("dpad_up_key_code")
     private val DPAD_DOWN_KEY_CODE = intPreferencesKey("dpad_down_key_code")
     private val DPAD_LEFT_KEY_CODE = intPreferencesKey("dpad_left_key_code")
@@ -49,11 +52,11 @@ class AppPreferences(context: Context) {
     val isFocusHighlightEnabled: Flow<Boolean> =
         dataStore.data.map { prefs -> prefs[FOCUS_HIGHLIGHT_ENABLED] ?: false }
 
-    val focusHighlightAppFilterMode: Flow<FocusHighlightAppFilterMode> =
+    val focusHighlightAppFilterMode: Flow<AppFilterMode> =
         dataStore.data.map { prefs ->
             prefs[FOCUS_HIGHLIGHT_APP_FILTER_MODE]?.let { stored ->
-                FocusHighlightAppFilterMode.entries.firstOrNull { it.name == stored }
-            } ?: FocusHighlightAppFilterMode.ALL_EXCEPT_SELECTED
+                AppFilterMode.entries.firstOrNull { it.name == stored }
+            } ?: AppFilterMode.ALL_EXCEPT_SELECTED
         }
 
     val focusHighlightAppList: Flow<Set<String>> =
@@ -84,6 +87,19 @@ class AppPreferences(context: Context) {
     val clickModeKeyCode: Flow<Int?> =
         dataStore.data.map { prefs -> prefs[CLICK_MODE_KEY_CODE]?.takeIf { it != NO_BINDING } }
 
+    val touchLockKeyCode: Flow<Int?> =
+        dataStore.data.map { prefs -> prefs[TOUCH_LOCK_KEY_CODE]?.takeIf { it != NO_BINDING } }
+
+    val touchLockAppFilterMode: Flow<AppFilterMode> =
+        dataStore.data.map { prefs ->
+            prefs[TOUCH_LOCK_APP_FILTER_MODE]?.let { stored ->
+                AppFilterMode.entries.firstOrNull { it.name == stored }
+            } ?: AppFilterMode.ALL_EXCEPT_SELECTED
+        }
+
+    val touchLockAppList: Flow<Set<String>> =
+        dataStore.data.map { prefs -> prefs[TOUCH_LOCK_APP_LIST] ?: emptySet() }
+
     val dpadUpKeyCode: Flow<Int?> =
         dataStore.data.map { prefs -> prefs[DPAD_UP_KEY_CODE]?.takeIf { it != NO_BINDING } }
 
@@ -111,7 +127,7 @@ class AppPreferences(context: Context) {
         dataStore.edit { prefs -> prefs[FOCUS_HIGHLIGHT_ENABLED] = enabled }
     }
 
-    suspend fun setFocusHighlightAppFilterMode(mode: FocusHighlightAppFilterMode) {
+    suspend fun setFocusHighlightAppFilterMode(mode: AppFilterMode) {
         dataStore.edit { prefs -> prefs[FOCUS_HIGHLIGHT_APP_FILTER_MODE] = mode.name }
     }
 
@@ -145,6 +161,18 @@ class AppPreferences(context: Context) {
 
     suspend fun setClickModeKeyCode(keyCode: Int?) {
         dataStore.edit { prefs -> prefs[CLICK_MODE_KEY_CODE] = keyCode ?: NO_BINDING }
+    }
+
+    suspend fun setTouchLockKeyCode(keyCode: Int?) {
+        dataStore.edit { prefs -> prefs[TOUCH_LOCK_KEY_CODE] = keyCode ?: NO_BINDING }
+    }
+
+    suspend fun setTouchLockAppFilterMode(mode: AppFilterMode) {
+        dataStore.edit { prefs -> prefs[TOUCH_LOCK_APP_FILTER_MODE] = mode.name }
+    }
+
+    suspend fun setTouchLockAppList(packages: Set<String>) {
+        dataStore.edit { prefs -> prefs[TOUCH_LOCK_APP_LIST] = packages }
     }
 
     suspend fun setDpadUpKeyCode(keyCode: Int?) {

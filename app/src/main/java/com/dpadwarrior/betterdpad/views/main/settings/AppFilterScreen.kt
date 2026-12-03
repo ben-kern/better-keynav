@@ -32,17 +32,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
-import com.dpadwarrior.betterdpad.accessibility.FocusHighlightAppFilterMode
+import com.dpadwarrior.betterdpad.accessibility.AppFilterMode
 
 /**
- * Dedicated screen (not a dialog) for scoping the focus highlight to specific apps, since the
- * installed-app list can be long - opened from the "Show focus highlight" row in [SettingsList].
+ * Dedicated screen (not a dialog) for scoping a feature (focus highlight, touch lock) to specific
+ * apps, since the installed-app list can be long - opened from the feature's row in [SettingsList].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FocusHighlightAppFilterScreen(
-    mode: FocusHighlightAppFilterMode,
-    onModeChange: (FocusHighlightAppFilterMode) -> Unit,
+fun AppFilterScreen(
+    title: String,
+    modeDescription: String,
+    mode: AppFilterMode,
+    onModeChange: (AppFilterMode) -> Unit,
     selectedPackages: Set<String>,
     onSelectedPackagesChange: (Set<String>) -> Unit,
     loadInstalledApps: suspend () -> List<InstalledApp>,
@@ -57,7 +59,7 @@ fun FocusHighlightAppFilterScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Focus highlight apps") },
+                title = { Text(title) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Text("<", style = MaterialTheme.typography.titleLarge)
@@ -67,7 +69,11 @@ fun FocusHighlightAppFilterScreen(
         }
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-            FocusHighlightAppFilterModeListItem(mode = mode, onModeChange = onModeChange)
+            AppFilterModeListItem(
+                mode = mode,
+                description = modeDescription,
+                onModeChange = onModeChange
+            )
             HorizontalDivider()
 
             val currentApps = apps
@@ -112,23 +118,24 @@ fun FocusHighlightAppFilterScreen(
     }
 }
 
-private val FocusHighlightAppFilterMode.label: String
+private val AppFilterMode.label: String
     get() = when (this) {
-        FocusHighlightAppFilterMode.ALL_EXCEPT_SELECTED -> "All apps except selected"
-        FocusHighlightAppFilterMode.ONLY_SELECTED -> "Only selected apps"
+        AppFilterMode.ALL_EXCEPT_SELECTED -> "All apps except selected"
+        AppFilterMode.ONLY_SELECTED -> "Only selected apps"
     }
 
 @Composable
-private fun FocusHighlightAppFilterModeListItem(
-    mode: FocusHighlightAppFilterMode,
-    onModeChange: (FocusHighlightAppFilterMode) -> Unit
+private fun AppFilterModeListItem(
+    mode: AppFilterMode,
+    description: String,
+    onModeChange: (AppFilterMode) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
 
     Box {
         ListItem(
             headlineContent = { Text("Filter mode") },
-            supportingContent = { Text("Which apps the highlight applies to") },
+            supportingContent = { Text(description) },
             trailingContent = {
                 Text(
                     text = mode.label,
@@ -139,7 +146,7 @@ private fun FocusHighlightAppFilterModeListItem(
             modifier = Modifier.clickable { expanded = true }
         )
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            FocusHighlightAppFilterMode.entries.forEach { option ->
+            AppFilterMode.entries.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(option.label) },
                     onClick = {
