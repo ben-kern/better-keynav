@@ -52,6 +52,8 @@ fun SettingsList(
     onDpadRightChange: (Int?) -> Unit,
     onDpadSelectChange: (Int?) -> Unit,
     onDpadModeToggle: (Boolean) -> Unit,
+    onOpenNotificationsChange: (Int?) -> Unit,
+    onOpenQuickSettingsChange: (Int?) -> Unit,
     onRequestShizukuPermission: () -> Unit
 ) {
     Column {
@@ -202,6 +204,24 @@ fun SettingsList(
             HorizontalDivider()
         }
         Text(
+            text = "System",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
+        KeyBindingListItem(
+            label = "Open notifications",
+            keyCode = state.openNotifications,
+            onChange = onOpenNotificationsChange
+        )
+        HorizontalDivider()
+        KeyBindingListItem(
+            label = "Open quick settings",
+            keyCode = state.openQuickSettings,
+            onChange = onOpenQuickSettingsChange
+        )
+        HorizontalDivider()
+        Text(
             text = "Advanced",
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -245,6 +265,8 @@ private fun SettingsListPreviewDisabled() {
             onDpadRightChange = {},
             onDpadSelectChange = {},
             onDpadModeToggle = {},
+            onOpenNotificationsChange = {},
+            onOpenQuickSettingsChange = {},
             onRequestShizukuPermission = {}
         )
     }
@@ -287,6 +309,8 @@ private fun SettingsListPreviewWithBindings() {
             onDpadRightChange = {},
             onDpadSelectChange = {},
             onDpadModeToggle = {},
+            onOpenNotificationsChange = {},
+            onOpenQuickSettingsChange = {},
             onRequestShizukuPermission = {}
         )
     }
@@ -316,6 +340,8 @@ private fun SettingsListPreviewShizukuNeedsPermission() {
             onDpadRightChange = {},
             onDpadSelectChange = {},
             onDpadModeToggle = {},
+            onOpenNotificationsChange = {},
+            onOpenQuickSettingsChange = {},
             onRequestShizukuPermission = {}
         )
     }

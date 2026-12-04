@@ -18,6 +18,12 @@ import android.view.accessibility.AccessibilityWindowInfo
 import com.dpadwarrior.betterdpad.BetterDpad
 import com.dpadwarrior.betterdpad.accessibility.appconfigs.AppAccessibilityConfig
 import com.dpadwarrior.betterdpad.accessibility.appconfigs.AppConfigLoader
+import com.dpadwarrior.betterdpad.accessibility.hints.AccessibilityNodeHintSource
+import com.dpadwarrior.betterdpad.accessibility.hints.HintTarget
+import com.dpadwarrior.betterdpad.accessibility.hints.HintTargetCollector
+import com.dpadwarrior.betterdpad.accessibility.hints.HintWindow
+import com.dpadwarrior.betterdpad.accessibility.hints.toHintBounds
+import com.dpadwarrior.betterdpad.accessibility.hints.toRect
 import com.dpadwarrior.betterdpad.shizuku.ShizukuKeyInjector
 import com.dpadwarrior.betterdpad.shizuku.ShizukuState
 import java.util.concurrent.atomic.AtomicBoolean
@@ -34,6 +40,8 @@ class BetterDpadAccessibilityService : AccessibilityService() {
     companion object {
         // Set to true while a key binding dialog is open so all keys pass through to the UI.
         @Volatile var isCapturingKey = false
+
+        private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
     }
 
     private var lastFocusedViewInfo: String? = null
@@ -58,6 +66,8 @@ class BetterDpadAccessibilityService : AccessibilityService() {
     private val dpadLeftKeyCode = AtomicReference<Int?>(null)
     private val dpadRightKeyCode = AtomicReference<Int?>(null)
     private val dpadSelectKeyCode = AtomicReference<Int?>(null)
+    private val openNotificationsKeyCode = AtomicReference<Int?>(null)
+    private val openQuickSettingsKeyCode = AtomicReference<Int?>(null)
 
     // A focused input element has two states:
     //   1. Focused but not yet editing - button mappings stay active, keystrokes are not typed
@@ -126,9 +136,8 @@ class BetterDpadAccessibilityService : AccessibilityService() {
 
     // Non-null while Quick Jump mode is active. Only touched from onKeyEvent/onAccessibilityEvent,
     // which the platform always calls on the service's main thread, so no synchronization needed.
-    // Holds every focusable target across all pages; a digit press jumps within the current page.
-    private data class QuickJumpTarget(val node: AccessibilityNodeInfo, val boundsInScreen: Rect)
-    private var quickJumpTargets: List<QuickJumpTarget>? = null
+    // Holds every hint target across all pages; a hint press acts within the current page.
+    private var quickJumpTargets: List<HintTarget<AccessibilityNodeInfo>>? = null
     private var quickJumpPageIndex: Int = 0
     private var activeHintAction: HintAction = HintAction.FOCUS
 
@@ -154,10 +163,15 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         when (event?.eventType) {
             AccessibilityEvent.TYPE_VIEW_FOCUSED -> {
                 event.source?.let { source ->
-                    val currentFocusedViewInfo = "App: ${source.packageName}, " +
+                    // Never log System UI node details: on the bouncer they name PIN keys.
+                    val currentFocusedViewInfo = if (source.packageName == SYSTEM_UI_PACKAGE) {
+                        "App: $SYSTEM_UI_PACKAGE"
+                    } else {
+                        "App: ${source.packageName}, " +
                             "View: ${source.className}, " +
                             "Content-Description: ${source.contentDescription}, " +
                             "ID: ${source.viewIdResourceName}"
+                    }
 
                     Log.d("BetterDpad", "Current focused view: $currentFocusedViewInfo")
 
@@ -168,11 +182,14 @@ class BetterDpadAccessibilityService : AccessibilityService() {
             }
             AccessibilityEvent.TYPE_VIEW_CLICKED -> {
                 event.source?.let { source ->
-                    val clickedViewInfo = "App: ${source.packageName}, " +
-                            "View: ${source.className}, " +
-                            "Content-Description: ${source.contentDescription}, " +
-                            "ID: ${source.viewIdResourceName}"
-                    Log.d("BetterDpad", "Clicked view: $clickedViewInfo")
+                    // Never log System UI node details: on the bouncer they name PIN keys.
+                    if (source.packageName != SYSTEM_UI_PACKAGE) {
+                        val clickedViewInfo = "App: ${source.packageName}, " +
+                                "View: ${source.className}, " +
+                                "Content-Description: ${source.contentDescription}, " +
+                                "ID: ${source.viewIdResourceName}"
+                        Log.d("BetterDpad", "Clicked view: $clickedViewInfo")
+                    }
                     source.recycle()
                 }
             }
@@ -267,6 +284,21 @@ class BetterDpadAccessibilityService : AccessibilityService() {
     }
 
     /**
+     * Whether a System UI text field (lockscreen password, notification inline reply) has input
+     * focus. Keys typed there must never be intercepted - see [handleKeyEvent].
+     */
+    private fun isSystemUiTextFieldFocused(root: AccessibilityNodeInfo? = null): Boolean {
+        val rootNode = root ?: rootInActiveWindow ?: return false
+        try {
+            if (rootNode.packageName != SYSTEM_UI_PACKAGE) return false
+            val focused = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+            return focused.isEditable.also { focused.recycle() }
+        } finally {
+            if (root == null) rootNode.recycle()
+        }
+    }
+
+    /**
      * Long-press detection for the Touch Lock binding - see [touchLockPendingDown]. Returns true
      * if the event was consumed here (including a short press that was replayed).
      */
@@ -280,7 +312,7 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                 // not toggle the lock. Only gate the start of a press, so an UP whose DOWN we
                 // already withheld is still resolved below.
                 if (touchLockPendingDown == null && !touchLockLongPressFired) {
-                    if (isInputModeActive) return false
+                    if (isInputModeActive || isSystemUiTextFieldFocused()) return false
                     touchLockPendingDown = KeyEvent(event)
                     mainHandler.postDelayed(
                         touchLockLongPressRunnable,
@@ -441,9 +473,15 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                 return true
             }
 
-            // Should not intercept if user is interacting with system UI
-            if (rootNode.packageName == "com.android.systemui") {
-                Log.d("BetterDpad", "System UI is active. Skipping interception")
+            // System UI (notification shade, lockscreen/bouncer) gets Quick Jump, Click Mode
+            // and d-pad remap, but not the per-app first/last/FAB bindings below. While one of
+            // its text fields is focused - the lockscreen password field, a notification's
+            // inline reply - every key passes through untouched: typing a credential must never
+            // be hijacked by remap or a hint toggle, and there's no Enter-to-edit step there.
+            val isSystemUi = rootNode.packageName == SYSTEM_UI_PACKAGE
+            if (isSystemUi && isSystemUiTextFieldFocused(rootNode)) {
+                Log.d("BetterDpad", "System UI text field focused. Skipping interception")
+                rootNode.recycle()
                 return super.onKeyEvent(event)
             }
 
@@ -555,9 +593,21 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                     return true
                 }
 
+                // System-wide actions (notifications, quick settings) - work everywhere,
+                // including from inside System UI itself (e.g. notifications -> quick settings).
+                val globalAction = globalActionFor(event.keyCode)
+                if (globalAction != null) {
+                    val performed = performGlobalAction(globalAction)
+                    Log.d("BetterDpad", "Global action $globalAction performed: $performed")
+                    rootNode.recycle()
+                    return true
+                }
+
                 // Jump to first focusable element (per-app override, then generic tree-walk).
+                // First/last/FAB are per-app navigation helpers; in System UI their keys pass
+                // through untouched.
                 val firstKey = jumpToFirstKeyCode.get()
-                if (firstKey != null && event.keyCode == firstKey) {
+                if (!isSystemUi && firstKey != null && event.keyCode == firstKey) {
                     val firstFocusableNode =
                         appConfig?.getElementOverride(AppAccessibilityConfig.ElementType.FIRST, rootNode)
                             ?: findFirstFocusable(rootNode)
@@ -569,7 +619,7 @@ class BetterDpadAccessibilityService : AccessibilityService() {
 
                 // Jump to last focusable element (per-app override, then generic tree-walk).
                 val lastKey = jumpToLastKeyCode.get()
-                if (lastKey != null && event.keyCode == lastKey) {
+                if (!isSystemUi && lastKey != null && event.keyCode == lastKey) {
                     val lastFocusableNode =
                         appConfig?.getElementOverride(AppAccessibilityConfig.ElementType.LAST, rootNode)
                             ?: findLastFocusable(rootNode)
@@ -581,7 +631,7 @@ class BetterDpadAccessibilityService : AccessibilityService() {
 
                 // Jump to FAB (per-app).
                 val fabKey = jumpToFabKeyCode.get()
-                if (fabKey != null && event.keyCode == fabKey) {
+                if (!isSystemUi && fabKey != null && event.keyCode == fabKey) {
                     val handled = appConfig?.focusFab(rootNode) ?: false
                     rootNode.recycle()
                     if (handled) return true
@@ -592,8 +642,8 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                 // type a number + confirm to jump straight to it.
                 val quickJumpKey = quickJumpKeyCode.get()
                 if (quickJumpKey != null && event.keyCode == quickJumpKey) {
+                    // rootNode isn't recycled: it may itself be one of the held hint targets.
                     enterQuickJump(rootNode, HintAction.FOCUS)
-                    rootNode.recycle()
                     return true
                 }
 
@@ -601,8 +651,8 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                 // clicks the target instead of moving focus to it.
                 val clickModeKey = clickModeKeyCode.get()
                 if (clickModeKey != null && event.keyCode == clickModeKey) {
+                    // rootNode isn't recycled: it may itself be one of the held hint targets.
                     enterQuickJump(rootNode, HintAction.CLICK)
-                    rootNode.recycle()
                     return true
                 }
             }
@@ -619,6 +669,12 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         dpadLeftKeyCode.get() -> KeyEvent.KEYCODE_DPAD_LEFT
         dpadRightKeyCode.get() -> KeyEvent.KEYCODE_DPAD_RIGHT
         dpadSelectKeyCode.get() -> KeyEvent.KEYCODE_DPAD_CENTER
+        else -> null
+    }
+
+    private fun globalActionFor(keyCode: Int): Int? = when {
+        keyCode == openNotificationsKeyCode.get() -> GLOBAL_ACTION_NOTIFICATIONS
+        keyCode == openQuickSettingsKeyCode.get() -> GLOBAL_ACTION_QUICK_SETTINGS
         else -> null
     }
 
@@ -692,26 +748,48 @@ class BetterDpadAccessibilityService : AccessibilityService() {
 
     private fun enterQuickJump(rootNode: AccessibilityNodeInfo, action: HintAction) {
         activeHintAction = action
-        val focusables = mutableListOf<AccessibilityNodeInfo>()
-        collectFocusables(rootNode, focusables)
-
-        val visible = focusables.filter { it.isVisibleToUser }
-        focusables.filterNot { it.isVisibleToUser }.forEach { it.recycle() }
-
-        // Bucket by row (tolerating small alignment differences within the same visual row) so
-        // numbering reads top-to-bottom, then left-to-right - matching how a user scans a screen.
+        // Click Mode also labels clickable-but-not-focusable nodes (QS tiles, notification
+        // actions, PIN pad keys); Quick Jump can only move input focus to focusable ones.
         val rowBucketPx = (32 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
-        val targets = visible.map { node ->
-            val bounds = Rect()
-            node.getBoundsInScreen(bounds)
-            QuickJumpTarget(node, bounds)
-        }.sortedWith(compareBy({ it.boundsInScreen.top / rowBucketPx }, { it.boundsInScreen.left }))
+        val targets = HintTargetCollector(AccessibilityNodeHintSource, rowBucketPx)
+            .collect(hintWindows(rootNode), includeClickable = action == HintAction.CLICK)
         if (targets.isEmpty()) return
 
         quickJumpTargets = targets
         quickJumpPageIndex = 0
         showQuickJumpPage()
         Log.d("BetterDpad", "Quick Jump entered with ${targets.size} targets over ${quickJumpPageCount()} page(s)")
+    }
+
+    /**
+     * The active window plus any System UI windows (heads-up notifications, status bar) on
+     * screen alongside it, for [HintTargetCollector]. Needs flagRetrieveInteractiveWindows.
+     */
+    private fun hintWindows(activeRoot: AccessibilityNodeInfo): List<HintWindow<AccessibilityNodeInfo>> {
+        val result = mutableListOf<HintWindow<AccessibilityNodeInfo>>()
+        var activeFound = false
+        val windowList = windows
+        for (window in windowList) {
+            val bounds = Rect().also(window::getBoundsInScreen).toHintBounds()
+            if (window.id == activeRoot.windowId) {
+                result += HintWindow(activeRoot, isActive = true, isSystemUi = false, window.layer, bounds)
+                activeFound = true
+            } else if (window.type == AccessibilityWindowInfo.TYPE_SYSTEM) {
+                val root = window.root ?: continue
+                if (root.packageName == SYSTEM_UI_PACKAGE) {
+                    result += HintWindow(root, isActive = false, isSystemUi = true, window.layer, bounds)
+                }
+            }
+        }
+        windowList.forEach { it.recycle() }
+        if (!activeFound) {
+            val bounds = Rect().also(activeRoot::getBoundsInScreen).toHintBounds()
+            result += HintWindow(activeRoot, isActive = true, isSystemUi = false, Int.MIN_VALUE, bounds)
+        }
+        Log.d("BetterDpad", "Hint windows: " + result.joinToString {
+            "${it.root.packageName}(active=${it.isActive}, layer=${it.layer}, ${it.bounds})"
+        })
+        return result
     }
 
     private fun exitQuickJump() {
@@ -736,7 +814,7 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         val pageSize = quickJumpPageSize
         val pageStart = quickJumpPageIndex * pageSize
         val pageTargets = targets.subList(pageStart, (pageStart + pageSize).coerceAtMost(targets.size))
-        val labels = pageTargets.mapIndexed { index, target -> quickJumpHintLabel(index) to target.boundsInScreen }
+        val labels = pageTargets.mapIndexed { index, target -> quickJumpHintLabel(index) to target.bounds.toRect() }
         quickJumpOverlay.show(labels, quickJumpPageIndex + 1, quickJumpPageCount())
     }
 
@@ -805,7 +883,13 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         val targets = quickJumpTargets ?: return
         val index = quickJumpPageIndex * quickJumpPageSize + hintIndex
         val target = targets.getOrNull(index)
-        Log.d("BetterDpad", "Quick Jump hint $hintIndex on page $quickJumpPageIndex -> $target")
+        // System UI targets are logged without hint index or node details - on the bouncer
+        // either would reveal which PIN key was pressed.
+        if (target?.node?.packageName == SYSTEM_UI_PACKAGE) {
+            Log.d("BetterDpad", "Quick Jump acted on a System UI target")
+        } else {
+            Log.d("BetterDpad", "Quick Jump hint $hintIndex on page $quickJumpPageIndex -> $target")
+        }
         val action = when (activeHintAction) {
             HintAction.FOCUS -> AccessibilityNodeInfo.ACTION_FOCUS
             HintAction.CLICK -> AccessibilityNodeInfo.ACTION_CLICK
@@ -905,6 +989,8 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         serviceScope.launch { prefs.dpadLeftKeyCode.collect { dpadLeftKeyCode.set(it) } }
         serviceScope.launch { prefs.dpadRightKeyCode.collect { dpadRightKeyCode.set(it) } }
         serviceScope.launch { prefs.dpadSelectKeyCode.collect { dpadSelectKeyCode.set(it) } }
+        serviceScope.launch { prefs.openNotificationsKeyCode.collect { openNotificationsKeyCode.set(it) } }
+        serviceScope.launch { prefs.openQuickSettingsKeyCode.collect { openQuickSettingsKeyCode.set(it) } }
     }
 
     override fun onDestroy() {

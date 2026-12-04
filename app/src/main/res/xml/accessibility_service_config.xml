@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- isAccessibilityTool: BetterDpad is never distributed on Google Play. Android 16 hides
+     accessibilityDataSensitive / filterTouchesWhenObscured views (e.g. the runtime permission
+     dialog's buttons) from services that aren't accessibility tools. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:accessibilityEventTypes="typeAllMask"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:canRetrieveWindowContent="true"
     android:notificationTimeout="100"
     android:canRequestFilterKeyEvents="true"
-    android:accessibilityFlags="flagReportViewIds|flagRequestFilterKeyEvents|flagIncludeNotImportantViews|flagRetrieveInteractiveWindows" />
+    android:isAccessibilityTool="true"
+    android:accessibilityFlags="flagReportViewIds|flagRequestFilterKeyEvents|flagIncludeNotImportantViews|flagRetrieveInteractiveWindows"
+    tools:targetApi="31" />

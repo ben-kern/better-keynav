@@ -76,6 +76,8 @@ class MainView : ComponentActivity() {
                         onDpadRightChange = settingsViewModel::setDpadRight,
                         onDpadSelectChange = settingsViewModel::setDpadSelect,
                         onDpadModeToggle = settingsViewModel::setDpadModeEnabled,
+                        onOpenNotificationsChange = settingsViewModel::setOpenNotifications,
+                        onOpenQuickSettingsChange = settingsViewModel::setOpenQuickSettings,
                         onRequestShizukuPermission = settingsViewModel::requestShizukuPermission
                     )
                     Screen.FOCUS_HIGHLIGHT_APP_FILTER -> AppFilterScreen(
