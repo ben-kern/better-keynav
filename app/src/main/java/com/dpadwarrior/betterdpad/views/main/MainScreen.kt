@@ -51,7 +51,6 @@ fun MainScreen(
     onDpadModeToggle: (Boolean) -> Unit,
     onOpenNotificationsChange: (Int?) -> Unit,
     onOpenQuickSettingsChange: (Int?) -> Unit,
-    onDismissShadeChange: (Int?) -> Unit,
     onRequestShizukuPermission: () -> Unit
 ) {
     Scaffold(
@@ -106,7 +105,6 @@ fun MainScreen(
                 onDpadModeToggle = onDpadModeToggle,
                 onOpenNotificationsChange = onOpenNotificationsChange,
                 onOpenQuickSettingsChange = onOpenQuickSettingsChange,
-                onDismissShadeChange = onDismissShadeChange,
                 onRequestShizukuPermission = onRequestShizukuPermission
             )
         }
@@ -141,7 +139,6 @@ fun MainScreenPreview() {
             onDpadModeToggle = {},
             onOpenNotificationsChange = {},
             onOpenQuickSettingsChange = {},
-            onDismissShadeChange = {},
             onRequestShizukuPermission = {}
         )
     }

@@ -1,6 +1,5 @@
 package com.dpadwarrior.betterdpad.views.main.settings
 
-import android.os.Build
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -55,7 +54,6 @@ fun SettingsList(
     onDpadModeToggle: (Boolean) -> Unit,
     onOpenNotificationsChange: (Int?) -> Unit,
     onOpenQuickSettingsChange: (Int?) -> Unit,
-    onDismissShadeChange: (Int?) -> Unit,
     onRequestShizukuPermission: () -> Unit
 ) {
     Column {
@@ -223,14 +221,6 @@ fun SettingsList(
             onChange = onOpenQuickSettingsChange
         )
         HorizontalDivider()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            KeyBindingListItem(
-                label = "Close notification shade",
-                keyCode = state.dismissShade,
-                onChange = onDismissShadeChange
-            )
-            HorizontalDivider()
-        }
         Text(
             text = "Advanced",
             style = MaterialTheme.typography.labelLarge,
@@ -277,7 +267,6 @@ private fun SettingsListPreviewDisabled() {
             onDpadModeToggle = {},
             onOpenNotificationsChange = {},
             onOpenQuickSettingsChange = {},
-            onDismissShadeChange = {},
             onRequestShizukuPermission = {}
         )
     }
@@ -322,7 +311,6 @@ private fun SettingsListPreviewWithBindings() {
             onDpadModeToggle = {},
             onOpenNotificationsChange = {},
             onOpenQuickSettingsChange = {},
-            onDismissShadeChange = {},
             onRequestShizukuPermission = {}
         )
     }
@@ -354,7 +342,6 @@ private fun SettingsListPreviewShizukuNeedsPermission() {
             onDpadModeToggle = {},
             onOpenNotificationsChange = {},
             onOpenQuickSettingsChange = {},
-            onDismissShadeChange = {},
             onRequestShizukuPermission = {}
         )
     }

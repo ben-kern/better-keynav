@@ -27,6 +27,5 @@ data class SettingsState(
     val dpadSelect: Int? = null,
     val openNotifications: Int? = null,
     val openQuickSettings: Int? = null,
-    val dismissShade: Int? = null,
     val shizukuState: ShizukuState = ShizukuState.UNAVAILABLE
 )

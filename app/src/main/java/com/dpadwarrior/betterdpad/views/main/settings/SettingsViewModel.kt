@@ -29,11 +29,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     private val globalActionKeyCodes = combine(
         prefs.openNotificationsKeyCode,
-        prefs.openQuickSettingsKeyCode,
-        prefs.dismissShadeKeyCode
-    ) { notifications, quickSettings, dismissShade ->
-        GlobalActionKeyCodes(notifications, quickSettings, dismissShade)
-    }
+        prefs.openQuickSettingsKeyCode
+    ) { notifications, quickSettings -> GlobalActionKeyCodes(notifications, quickSettings) }
 
     val uiState = combine(
         prefs.isAppEnabled,
@@ -74,8 +71,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }.combine(globalActionKeyCodes) { state, codes ->
         state.copy(
             openNotifications = codes.openNotifications,
-            openQuickSettings = codes.openQuickSettings,
-            dismissShade = codes.dismissShade
+            openQuickSettings = codes.openQuickSettings
         )
     }.combine(shizukuKeyInjector.state) { state, shizukuState ->
         state.copy(shizukuState = shizukuState)
@@ -184,10 +180,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { prefs.setOpenQuickSettingsKeyCode(keyCode) }
     }
 
-    fun setDismissShade(keyCode: Int?) {
-        viewModelScope.launch { prefs.setDismissShadeKeyCode(keyCode) }
-    }
-
     fun requestShizukuPermission() {
         shizukuKeyInjector.requestPermission()
     }
@@ -195,8 +187,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
 private data class GlobalActionKeyCodes(
     val openNotifications: Int?,
-    val openQuickSettings: Int?,
-    val dismissShade: Int?
+    val openQuickSettings: Int?
 )
 
 private data class DpadKeyCodes(

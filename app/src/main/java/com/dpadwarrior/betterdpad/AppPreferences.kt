@@ -42,7 +42,6 @@ class AppPreferences(context: Context) {
     private val DPAD_SELECT_KEY_CODE = intPreferencesKey("dpad_select_key_code")
     private val OPEN_NOTIFICATIONS_KEY_CODE = intPreferencesKey("open_notifications_key_code")
     private val OPEN_QUICK_SETTINGS_KEY_CODE = intPreferencesKey("open_quick_settings_key_code")
-    private val DISMISS_SHADE_KEY_CODE = intPreferencesKey("dismiss_shade_key_code")
 
     private val NO_BINDING = -1
 
@@ -123,9 +122,6 @@ class AppPreferences(context: Context) {
 
     val openQuickSettingsKeyCode: Flow<Int?> =
         dataStore.data.map { prefs -> prefs[OPEN_QUICK_SETTINGS_KEY_CODE]?.takeIf { it != NO_BINDING } }
-
-    val dismissShadeKeyCode: Flow<Int?> =
-        dataStore.data.map { prefs -> prefs[DISMISS_SHADE_KEY_CODE]?.takeIf { it != NO_BINDING } }
 
     suspend fun setAppEnabled(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[APP_ENABLED] = enabled }
@@ -213,9 +209,5 @@ class AppPreferences(context: Context) {
 
     suspend fun setOpenQuickSettingsKeyCode(keyCode: Int?) {
         dataStore.edit { prefs -> prefs[OPEN_QUICK_SETTINGS_KEY_CODE] = keyCode ?: NO_BINDING }
-    }
-
-    suspend fun setDismissShadeKeyCode(keyCode: Int?) {
-        dataStore.edit { prefs -> prefs[DISMISS_SHADE_KEY_CODE] = keyCode ?: NO_BINDING }
     }
 }
