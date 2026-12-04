@@ -24,6 +24,12 @@ import com.dpadwarrior.betterdpad.accessibility.hints.HintTargetCollector
 import com.dpadwarrior.betterdpad.accessibility.hints.HintWindow
 import com.dpadwarrior.betterdpad.accessibility.hints.toHintBounds
 import com.dpadwarrior.betterdpad.accessibility.hints.toRect
+import com.dpadwarrior.betterdpad.accessibility.scroll.ScrollNode
+import com.dpadwarrior.betterdpad.accessibility.scroll.TallFocusScroll
+import com.dpadwarrior.betterdpad.accessibility.scroll.TallFocusScrollDecision
+import com.dpadwarrior.betterdpad.accessibility.scroll.VerticalDirection
+import com.dpadwarrior.betterdpad.accessibility.scroll.accessibilityActionId
+import com.dpadwarrior.betterdpad.accessibility.scroll.toScrollNode
 import com.dpadwarrior.betterdpad.shizuku.ShizukuKeyInjector
 import com.dpadwarrior.betterdpad.shizuku.ShizukuState
 import java.util.concurrent.atomic.AtomicBoolean
@@ -42,6 +48,14 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         @Volatile var isCapturingKey = false
 
         private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
+        private const val WEB_VIEW_CLASS = "android.webkit.WebView"
+
+        // How close (dp) the focused element's visible edge must be to its scroll container's
+        // edge to count as cut off by it.
+        private const val TALL_FOCUS_EDGE_TOLERANCE_DP = 4
+
+        // Guards the ancestor walk against a malformed (cyclic) node tree.
+        private const val MAX_ANCESTOR_DEPTH = 100
     }
 
     private var lastFocusedViewInfo: String? = null
@@ -53,6 +67,7 @@ class BetterDpadAccessibilityService : AccessibilityService() {
     private val focusHighlightAppFilterMode = AtomicReference(AppFilterMode.ALL_EXCEPT_SELECTED)
     private val focusHighlightAppList = AtomicReference<Set<String>>(emptySet())
     private val dpadModeEnabled = AtomicBoolean(true)
+    private val scrollTallFocusEnabled = AtomicBoolean(true)
     private val jumpToFirstKeyCode = AtomicReference<Int?>(null)
     private val jumpToLastKeyCode = AtomicReference<Int?>(null)
     private val jumpToFabKeyCode = AtomicReference<Int?>(null)
@@ -150,6 +165,11 @@ class BetterDpadAccessibilityService : AccessibilityService() {
     // hint overlay for that same press.
     private var quickJumpKeyUpToSwallow: Int? = null
     private val quickJumpHintStyle = AtomicReference(QuickJumpHintStyle.NUMBERS)
+
+    // Set when a d-pad DOWN press scrolled the focused element instead of moving focus (see
+    // tryScrollWithinFocused): the matching key UP is swallowed too, so the app never sees half
+    // a press. Main thread only.
+    private var scrollKeyUpToSwallow: Int? = null
 
     // Letters give 26 hints per page (A-Z) instead of 10 (0-9) - handy on QWERTY hardware
     // keyboards where every hint is a single direct keypress with no modifier chord needed.
@@ -473,6 +493,12 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                 return true
             }
 
+            if (event.action == KeyEvent.ACTION_UP && event.keyCode == scrollKeyUpToSwallow) {
+                scrollKeyUpToSwallow = null
+                rootNode.recycle()
+                return true
+            }
+
             // System UI (notification shade, lockscreen/bouncer) gets Quick Jump, Click Mode
             // and d-pad remap, but not the per-app first/last/FAB bindings below. While one of
             // its text fields is focused - the lockscreen password field, a notification's
@@ -554,10 +580,17 @@ class BetterDpadAccessibilityService : AccessibilityService() {
             // unreliable anyway on hardware-keyboard devices, where the IME never shows). On a
             // focused text field, try exiting to the adjacent widget at the text boundary first;
             // fall back to an in-field cursor move only when there's more text to traverse.
+            // Next, an up/down press on an element cut off by the screen edge scrolls more of it
+            // into view instead of jumping past it.
             if (dpadModeEnabled.get() && event.action == KeyEvent.ACTION_DOWN) {
                 val dpadKeyEvent = dpadKeyEventFor(event.keyCode)
                 if (dpadKeyEvent != null) {
                     if (tryExitInputAtBoundary(rootNode, dpadKeyEvent)) {
+                        rootNode.recycle()
+                        return true
+                    }
+                    if (tryScrollWithinFocused(rootNode, dpadKeyEvent)) {
+                        scrollKeyUpToSwallow = event.keyCode
                         rootNode.recycle()
                         return true
                     }
@@ -567,6 +600,19 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                         return true
                     }
                 }
+            }
+
+            // A real (not remapped) d-pad up/down otherwise goes straight to the app; it gets the
+            // same scroll-before-moving treatment, and passes through untouched when there's
+            // nothing to reveal.
+            if (event.action == KeyEvent.ACTION_DOWN && !imeVisible &&
+                (event.keyCode == KeyEvent.KEYCODE_DPAD_UP || event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) &&
+                (!dpadModeEnabled.get() || dpadKeyEventFor(event.keyCode) == null) &&
+                tryScrollWithinFocused(rootNode, event.keyCode)
+            ) {
+                scrollKeyUpToSwallow = event.keyCode
+                rootNode.recycle()
+                return true
             }
 
             // Don't intercept the remaining bindings while the on-screen keyboard is actually
@@ -724,6 +770,73 @@ class BetterDpadAccessibilityService : AccessibilityService() {
             return target?.performAction(AccessibilityNodeInfo.ACTION_FOCUS) ?: false
         } finally {
             focusedNode.recycle()
+        }
+    }
+
+    /**
+     * If the focused element is cut off at the edge an up/down press heads towards, scrolls one
+     * step to reveal more of it instead of letting focus jump past it - see [TallFocusScroll]
+     * for the decision. Returns true if it scrolled (the press is consumed).
+     *
+     * Skipped for editable fields (Input Mode and [tryExitInputAtBoundary] own those) and for
+     * anything in a WebView, where the browser already scrolls on arrow keys.
+     */
+    private fun tryScrollWithinFocused(rootNode: AccessibilityNodeInfo, dpadKeyEvent: Int): Boolean {
+        if (!scrollTallFocusEnabled.get()) return false
+        val direction = when (dpadKeyEvent) {
+            KeyEvent.KEYCODE_DPAD_DOWN -> VerticalDirection.DOWN
+            KeyEvent.KEYCODE_DPAD_UP -> VerticalDirection.UP
+            else -> return false
+        }
+
+        val focused = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+        val ancestors = mutableListOf<AccessibilityNodeInfo>()
+        try {
+            if (focused.isEditable || focused.className == WEB_VIEW_CLASS) return false
+
+            // Walks all the way up (not just to the first scrollable ancestor) since a WebView
+            // anywhere above means web content.
+            var container: AccessibilityNodeInfo? = null
+            var containerInfo: ScrollNode? = null
+            var parent = focused.parent
+            while (parent != null && ancestors.size < MAX_ANCESTOR_DEPTH) {
+                ancestors += parent
+                if (parent.className == WEB_VIEW_CLASS) return false
+                if (container == null) {
+                    val info = parent.toScrollNode()
+                    if (TallFocusScroll.scrollActionFor(info, direction) != null) {
+                        container = parent
+                        containerInfo = info
+                    }
+                }
+                parent = parent.parent
+            }
+
+            val focusedInfo = focused.toScrollNode()
+            val tolerancePx = (TALL_FOCUS_EDGE_TOLERANCE_DP * resources.displayMetrics.density).toInt()
+            val decision = TallFocusScroll.decide(direction, focusedInfo, containerInfo, tolerancePx)
+            val (target, action) = when (decision) {
+                is TallFocusScrollDecision.ScrollFocused -> focused to decision.action
+                is TallFocusScrollDecision.ScrollContainer -> (container ?: return false) to decision.action
+                TallFocusScrollDecision.PassThrough -> null to null
+            }
+            // Bounds and decisions only, never node text. System UI not even that (the bouncer).
+            if (rootNode.packageName != SYSTEM_UI_PACKAGE) {
+                Log.d(
+                    "BetterDpad",
+                    "Tall focus $direction: focused ${focused.className} ${focusedInfo.bounds} " +
+                        "fullHeight=${focusedInfo.fullHeight} actions=${focusedInfo.actions}, " +
+                        "container ${container?.className} ${containerInfo?.bounds} " +
+                        "${containerInfo?.orientation} -> $decision"
+                )
+            }
+            if (target == null || action == null) return false
+            val performed = target.performAction(action.accessibilityActionId())
+            Log.d("BetterDpad", "Tall focus scroll $action performed: $performed")
+            return performed
+        } finally {
+            focused.recycle()
+            ancestors.forEach { it.recycle() }
         }
     }
 
@@ -966,6 +1079,7 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         serviceScope.launch { prefs.focusHighlightAppFilterMode.collect { focusHighlightAppFilterMode.set(it) } }
         serviceScope.launch { prefs.focusHighlightAppList.collect { focusHighlightAppList.set(it) } }
         serviceScope.launch { prefs.isDpadModeEnabled.collect { dpadModeEnabled.set(it) } }
+        serviceScope.launch { prefs.isScrollTallFocusEnabled.collect { scrollTallFocusEnabled.set(it) } }
         serviceScope.launch { prefs.jumpToFirstKeyCode.collect { jumpToFirstKeyCode.set(it) } }
         serviceScope.launch { prefs.jumpToLastKeyCode.collect { jumpToLastKeyCode.set(it) } }
         serviceScope.launch { prefs.jumpToFabKeyCode.collect { jumpToFabKeyCode.set(it) } }
