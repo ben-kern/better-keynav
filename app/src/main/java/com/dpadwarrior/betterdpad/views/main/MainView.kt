@@ -70,6 +70,7 @@ class MainView : ComponentActivity() {
                         onNavigateToTouchLockAppFilter = { screen = Screen.TOUCH_LOCK_APP_FILTER },
                         onFocusHighlightToggle = settingsViewModel::setFocusHighlightEnabled,
                         onNavigateToFocusHighlightAppFilter = { screen = Screen.FOCUS_HIGHLIGHT_APP_FILTER },
+                        onScrollTallFocusToggle = settingsViewModel::setScrollTallFocusEnabled,
                         onDpadUpChange = settingsViewModel::setDpadUp,
                         onDpadDownChange = settingsViewModel::setDpadDown,
                         onDpadLeftChange = settingsViewModel::setDpadLeft,

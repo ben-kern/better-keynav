@@ -60,6 +60,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         state.copy(focusHighlightAppList = packages)
     }.combine(prefs.isDpadModeEnabled) { state, dpadModeEnabled ->
         state.copy(dpadModeEnabled = dpadModeEnabled)
+    }.combine(prefs.isScrollTallFocusEnabled) { state, scrollTallFocusEnabled ->
+        state.copy(scrollTallFocusEnabled = scrollTallFocusEnabled)
     }.combine(dpadKeyCodes) { state, codes ->
         state.copy(
             dpadUp = codes.up,
@@ -91,6 +93,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setDpadModeEnabled(enabled: Boolean) {
         viewModelScope.launch { prefs.setDpadModeEnabled(enabled) }
+    }
+
+    fun setScrollTallFocusEnabled(enabled: Boolean) {
+        viewModelScope.launch { prefs.setScrollTallFocusEnabled(enabled) }
     }
 
     fun setFocusHighlightAppFilterMode(mode: AppFilterMode) {
