@@ -16,6 +16,7 @@ import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import com.dpadwarrior.betterdpad.BetterDpad
+import com.dpadwarrior.betterdpad.BuildConfig
 import com.dpadwarrior.betterdpad.accessibility.appconfigs.AppAccessibilityConfig
 import com.dpadwarrior.betterdpad.accessibility.appconfigs.AppConfigLoader
 import com.dpadwarrior.betterdpad.accessibility.hints.AccessibilityNodeHintSource
@@ -48,14 +49,12 @@ class BetterDpadAccessibilityService : AccessibilityService() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val appEnabled = AtomicBoolean(true)
-    private val debugModeEnabled = AtomicBoolean(false)
     private val focusHighlightEnabled = AtomicBoolean(false)
     private val focusHighlightAppFilterMode = AtomicReference(AppFilterMode.ALL_EXCEPT_SELECTED)
     private val focusHighlightAppList = AtomicReference<Set<String>>(emptySet())
     private val dpadModeEnabled = AtomicBoolean(true)
     private val jumpToFirstKeyCode = AtomicReference<Int?>(null)
     private val jumpToLastKeyCode = AtomicReference<Int?>(null)
-    private val jumpToFabKeyCode = AtomicReference<Int?>(null)
     private val quickJumpKeyCode = AtomicReference<Int?>(null)
     private val clickModeKeyCode = AtomicReference<Int?>(null)
     private val touchLockKeyCode = AtomicReference<Int?>(null)
@@ -173,7 +172,8 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                             "ID: ${source.viewIdResourceName}"
                     }
 
-                    Log.d("BetterDpad", "Current focused view: $currentFocusedViewInfo")
+                    // Per-event node details stay out of release logcat.
+                    if (BuildConfig.DEBUG) Log.d("BetterDpad", "Current focused view: $currentFocusedViewInfo")
 
                     lastFocusedViewInfo = currentFocusedViewInfo
                     updateFocusHighlight(source)
@@ -183,7 +183,8 @@ class BetterDpadAccessibilityService : AccessibilityService() {
             AccessibilityEvent.TYPE_VIEW_CLICKED -> {
                 event.source?.let { source ->
                     // Never log System UI node details: on the bouncer they name PIN keys.
-                    if (source.packageName != SYSTEM_UI_PACKAGE) {
+                    // Release builds don't log clicked-view details at all.
+                    if (BuildConfig.DEBUG && source.packageName != SYSTEM_UI_PACKAGE) {
                         val clickedViewInfo = "App: ${source.packageName}, " +
                                 "View: ${source.className}, " +
                                 "Content-Description: ${source.contentDescription}, " +
@@ -474,7 +475,7 @@ class BetterDpadAccessibilityService : AccessibilityService() {
             }
 
             // System UI (notification shade, lockscreen/bouncer) gets Quick Jump, Click Mode
-            // and d-pad remap, but not the per-app first/last/FAB bindings below. While one of
+            // and d-pad remap, but not the per-app first/last bindings below. While one of
             // its text fields is focused - the lockscreen password field, a notification's
             // inline reply - every key passes through untouched: typing a credential must never
             // be hijacked by remap or a hint toggle, and there's no Enter-to-edit step there.
@@ -582,16 +583,8 @@ class BetterDpadAccessibilityService : AccessibilityService() {
             val appConfig = appConfigs[rootNode.packageName?.toString()]
 
             if (event.action == KeyEvent.ACTION_DOWN) {
-                Log.d("BetterDpad", "Input event received. Key code: ${event.keyCode}")
-
-                // Debug dump takes priority when STAR is pressed and debug mode is on.
-                if (event.keyCode == KeyEvent.KEYCODE_STAR && debugModeEnabled.get()) {
-                    Log.d("BetterDpad", "--- Dumping View Hierarchy ---")
-                    logViewHierarchy(rootNode, 0)
-                    Log.d("BetterDpad", "--- End of View Hierarchy ---")
-                    rootNode.recycle()
-                    return true
-                }
+                // Logging every key code would make release logcat a keylogger.
+                if (BuildConfig.DEBUG) Log.d("BetterDpad", "Input event received. Key code: ${event.keyCode}")
 
                 // System-wide actions (notifications, quick settings) - work everywhere,
                 // including from inside System UI itself (e.g. notifications -> quick settings).
@@ -604,14 +597,14 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                 }
 
                 // Jump to first focusable element (per-app override, then generic tree-walk).
-                // First/last/FAB are per-app navigation helpers; in System UI their keys pass
+                // First/last are per-app navigation helpers; in System UI their keys pass
                 // through untouched.
                 val firstKey = jumpToFirstKeyCode.get()
                 if (!isSystemUi && firstKey != null && event.keyCode == firstKey) {
                     val firstFocusableNode =
                         appConfig?.getElementOverride(AppAccessibilityConfig.ElementType.FIRST, rootNode)
                             ?: findFirstFocusable(rootNode)
-                    Log.d("BetterDpad", "First focusable node found: $firstFocusableNode")
+                    if (BuildConfig.DEBUG) Log.d("BetterDpad", "First focusable node found: $firstFocusableNode")
                     firstFocusableNode?.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
                     rootNode.recycle()
                     return true
@@ -623,19 +616,10 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                     val lastFocusableNode =
                         appConfig?.getElementOverride(AppAccessibilityConfig.ElementType.LAST, rootNode)
                             ?: findLastFocusable(rootNode)
-                    Log.d("BetterDpad", "Last focusable node found: $lastFocusableNode")
+                    if (BuildConfig.DEBUG) Log.d("BetterDpad", "Last focusable node found: $lastFocusableNode")
                     lastFocusableNode?.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
                     rootNode.recycle()
                     return true
-                }
-
-                // Jump to FAB (per-app).
-                val fabKey = jumpToFabKeyCode.get()
-                if (!isSystemUi && fabKey != null && event.keyCode == fabKey) {
-                    val handled = appConfig?.focusFab(rootNode) ?: false
-                    rootNode.recycle()
-                    if (handled) return true
-                    return super.onKeyEvent(event)
                 }
 
                 // Toggle Quick Jump: numbers every focusable element on screen so the user can
@@ -720,7 +704,7 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                 ExitDirection.PREVIOUS -> focusables.getOrNull(index - 1)
                 ExitDirection.NEXT -> focusables.getOrNull(index + 1)
             }
-            Log.d("BetterDpad", "Exiting input field ($direction) to: $target")
+            if (BuildConfig.DEBUG) Log.d("BetterDpad", "Exiting input field ($direction) to: $target")
             return target?.performAction(AccessibilityNodeInfo.ACTION_FOCUS) ?: false
         } finally {
             focusedNode.recycle()
@@ -927,23 +911,6 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         return last
     }
 
-    private fun logViewHierarchy(node: AccessibilityNodeInfo?, depth: Int) {
-        if (node == null) return
-        val indent = "  ".repeat(depth)
-        val nodeInfo = "View: ${node.className}, " +
-                "Content-Description: ${node.contentDescription}, " +
-                "ID: [${node.viewIdResourceName}], " +
-                "Clickable: ${node.isClickable}, " +
-                "Focusable: ${node.isFocusable}"
-        Log.d("BetterDpad", "$indent$nodeInfo")
-
-        for (i in 0 until node.childCount) {
-            val child = node.getChild(i)
-            logViewHierarchy(child, depth + 1)
-            child?.recycle()
-        }
-    }
-
     override fun onServiceConnected() {
         super.onServiceConnected()
         val prefs = (application as BetterDpad).preferences
@@ -958,7 +925,6 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                 cancelTouchLock()
             }
         } }
-        serviceScope.launch { prefs.isDebugModeEnabled.collect { debugModeEnabled.set(it) } }
         serviceScope.launch { prefs.isFocusHighlightEnabled.collect { enabled ->
             focusHighlightEnabled.set(enabled)
             if (!enabled) focusHighlightOverlay.hide()
@@ -968,7 +934,6 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         serviceScope.launch { prefs.isDpadModeEnabled.collect { dpadModeEnabled.set(it) } }
         serviceScope.launch { prefs.jumpToFirstKeyCode.collect { jumpToFirstKeyCode.set(it) } }
         serviceScope.launch { prefs.jumpToLastKeyCode.collect { jumpToLastKeyCode.set(it) } }
-        serviceScope.launch { prefs.jumpToFabKeyCode.collect { jumpToFabKeyCode.set(it) } }
         serviceScope.launch { prefs.quickJumpKeyCode.collect { quickJumpKeyCode.set(it) } }
         serviceScope.launch { prefs.quickJumpHintStyle.collect { quickJumpHintStyle.set(it) } }
         serviceScope.launch { prefs.clickModeKeyCode.collect { clickModeKeyCode.set(it) } }

@@ -34,12 +34,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     val uiState = combine(
         prefs.isAppEnabled,
-        prefs.isDebugModeEnabled,
         prefs.jumpToFirstKeyCode,
-        prefs.jumpToLastKeyCode,
-        prefs.jumpToFabKeyCode
-    ) { appEnabled, debugMode, jumpToFirst, jumpToLast, jumpToFab ->
-        SettingsState(appEnabled, debugMode, jumpToFirst = jumpToFirst, jumpToLast = jumpToLast, jumpToFab = jumpToFab)
+        prefs.jumpToLastKeyCode
+    ) { appEnabled, jumpToFirst, jumpToLast ->
+        SettingsState(appEnabled, jumpToFirst = jumpToFirst, jumpToLast = jumpToLast)
     }.combine(prefs.quickJumpKeyCode) { state, quickJump ->
         state.copy(quickJump = quickJump)
     }.combine(prefs.quickJumpHintStyle) { state, quickJumpHintStyle ->
@@ -81,10 +79,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { prefs.setAppEnabled(enabled) }
     }
 
-    fun setDebugMode(enabled: Boolean) {
-        viewModelScope.launch { prefs.setDebugMode(enabled) }
-    }
-
     fun setFocusHighlightEnabled(enabled: Boolean) {
         viewModelScope.launch { prefs.setFocusHighlightEnabled(enabled) }
     }
@@ -122,10 +116,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setJumpToLast(keyCode: Int?) {
         viewModelScope.launch { prefs.setJumpToLastKeyCode(keyCode) }
-    }
-
-    fun setJumpToFab(keyCode: Int?) {
-        viewModelScope.launch { prefs.setJumpToFabKeyCode(keyCode) }
     }
 
     fun setQuickJump(keyCode: Int?) {

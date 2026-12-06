@@ -12,8 +12,6 @@ class GoogleMessageConfig : AppAccessibilityConfig() {
 
     override val packageName: String = "com.google.android.apps.messaging"
 
-    override val fabLabel = "Start chat"
-
     // TODO: turn this into a more standardized function for all configs
     // Will be used to define overrides for first/last elements + actions
     fun detectScreen(rootNode: AccessibilityNodeInfo): Screen? {

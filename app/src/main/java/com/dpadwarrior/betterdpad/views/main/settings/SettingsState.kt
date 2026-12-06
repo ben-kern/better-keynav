@@ -6,14 +6,12 @@ import com.dpadwarrior.betterdpad.shizuku.ShizukuState
 
 data class SettingsState(
     val appEnabled: Boolean = true,
-    val debugMode: Boolean = false,
     val focusHighlightEnabled: Boolean = false,
     val focusHighlightAppFilterMode: AppFilterMode = AppFilterMode.ALL_EXCEPT_SELECTED,
     val focusHighlightAppList: Set<String> = emptySet(),
     val dpadModeEnabled: Boolean = true,
     val jumpToFirst: Int? = null,
     val jumpToLast: Int? = null,
-    val jumpToFab: Int? = null,
     val quickJump: Int? = null,
     val quickJumpHintStyle: QuickJumpHintStyle = QuickJumpHintStyle.NUMBERS,
     val clickModeKeyCode: Int? = null,

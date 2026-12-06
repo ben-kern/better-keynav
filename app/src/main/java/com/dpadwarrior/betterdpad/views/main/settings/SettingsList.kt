@@ -35,10 +35,8 @@ import com.dpadwarrior.betterdpad.views.dpadFocusHighlight
 fun SettingsList(
     state: SettingsState,
     onAppEnabledToggle: (Boolean) -> Unit,
-    onDebugToggle: (Boolean) -> Unit,
     onJumpToFirstChange: (Int?) -> Unit,
     onJumpToLastChange: (Int?) -> Unit,
-    onJumpToFabChange: (Int?) -> Unit,
     onQuickJumpChange: (Int?) -> Unit,
     onQuickJumpHintStyleChange: (QuickJumpHintStyle) -> Unit,
     onClickModeKeyChange: (Int?) -> Unit,
@@ -91,12 +89,6 @@ fun SettingsList(
             label = "Jump to last element",
             keyCode = state.jumpToLast,
             onChange = onJumpToLastChange
-        )
-        HorizontalDivider()
-        KeyBindingListItem(
-            label = "Jump to FAB",
-            keyCode = state.jumpToFab,
-            onChange = onJumpToFabChange
         )
         HorizontalDivider()
         KeyBindingListItem(
@@ -221,23 +213,6 @@ fun SettingsList(
             onChange = onOpenQuickSettingsChange
         )
         HorizontalDivider()
-        Text(
-            text = "Advanced",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-        )
-        ListItem(
-            headlineContent = { Text("Debug mode") },
-            trailingContent = {
-                Switch(
-                    checked = state.debugMode,
-                    onCheckedChange = onDebugToggle,
-                    modifier = Modifier.dpadFocusHighlight()
-                )
-            }
-        )
-        HorizontalDivider()
     }
 }
 
@@ -248,10 +223,8 @@ private fun SettingsListPreviewDisabled() {
         SettingsList(
             state = SettingsState(),
             onAppEnabledToggle = {},
-            onDebugToggle = {},
             onJumpToFirstChange = {},
             onJumpToLastChange = {},
-            onJumpToFabChange = {},
             onQuickJumpChange = {},
             onQuickJumpHintStyleChange = {},
             onClickModeKeyChange = {},
@@ -278,11 +251,9 @@ private fun SettingsListPreviewWithBindings() {
     BetterDpadTheme {
         SettingsList(
             state = SettingsState(
-                debugMode = true,
                 focusHighlightEnabled = true,
                 jumpToFirst = AndroidKeyEvent.KEYCODE_POUND,
                 jumpToLast = AndroidKeyEvent.KEYCODE_0,
-                jumpToFab = AndroidKeyEvent.KEYCODE_STAR,
                 dpadUp = AndroidKeyEvent.KEYCODE_W,
                 dpadDown = AndroidKeyEvent.KEYCODE_S,
                 dpadLeft = AndroidKeyEvent.KEYCODE_A,
@@ -292,10 +263,8 @@ private fun SettingsListPreviewWithBindings() {
                 shizukuState = ShizukuState.READY
             ),
             onAppEnabledToggle = {},
-            onDebugToggle = {},
             onJumpToFirstChange = {},
             onJumpToLastChange = {},
-            onJumpToFabChange = {},
             onQuickJumpChange = {},
             onQuickJumpHintStyleChange = {},
             onClickModeKeyChange = {},
@@ -323,10 +292,8 @@ private fun SettingsListPreviewShizukuNeedsPermission() {
         SettingsList(
             state = SettingsState(shizukuState = ShizukuState.NEEDS_PERMISSION),
             onAppEnabledToggle = {},
-            onDebugToggle = {},
             onJumpToFirstChange = {},
             onJumpToLastChange = {},
-            onJumpToFabChange = {},
             onQuickJumpChange = {},
             onQuickJumpHintStyleChange = {},
             onClickModeKeyChange = {},

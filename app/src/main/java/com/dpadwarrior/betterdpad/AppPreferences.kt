@@ -21,14 +21,12 @@ class AppPreferences(context: Context) {
     private val dataStore = context.applicationContext.dataStore
 
     private val APP_ENABLED = booleanPreferencesKey("app_enabled")
-    private val DEBUG_MODE = booleanPreferencesKey("debug_mode")
     private val FOCUS_HIGHLIGHT_ENABLED = booleanPreferencesKey("focus_highlight_enabled")
     private val FOCUS_HIGHLIGHT_APP_FILTER_MODE = stringPreferencesKey("focus_highlight_app_filter_mode")
     private val FOCUS_HIGHLIGHT_APP_LIST = stringSetPreferencesKey("focus_highlight_app_list")
     private val DPAD_MODE_ENABLED = booleanPreferencesKey("dpad_mode_enabled")
     private val JUMP_TO_FIRST_KEY_CODE = intPreferencesKey("jump_to_first_key_code")
     private val JUMP_TO_LAST_KEY_CODE = intPreferencesKey("jump_to_last_key_code")
-    private val JUMP_TO_FAB_KEY_CODE = intPreferencesKey("jump_to_fab_key_code")
     private val QUICK_JUMP_KEY_CODE = intPreferencesKey("quick_jump_key_code")
     private val QUICK_JUMP_HINT_STYLE = stringPreferencesKey("quick_jump_hint_style")
     private val CLICK_MODE_KEY_CODE = intPreferencesKey("click_mode_key_code")
@@ -47,9 +45,6 @@ class AppPreferences(context: Context) {
 
     val isAppEnabled: Flow<Boolean> =
         dataStore.data.map { prefs -> prefs[APP_ENABLED] ?: true }
-
-    val isDebugModeEnabled: Flow<Boolean> =
-        dataStore.data.map { prefs -> prefs[DEBUG_MODE] ?: false }
 
     val isFocusHighlightEnabled: Flow<Boolean> =
         dataStore.data.map { prefs -> prefs[FOCUS_HIGHLIGHT_ENABLED] ?: false }
@@ -72,9 +67,6 @@ class AppPreferences(context: Context) {
 
     val jumpToLastKeyCode: Flow<Int?> =
         dataStore.data.map { prefs -> prefs[JUMP_TO_LAST_KEY_CODE]?.takeIf { it != NO_BINDING } }
-
-    val jumpToFabKeyCode: Flow<Int?> =
-        dataStore.data.map { prefs -> prefs[JUMP_TO_FAB_KEY_CODE]?.takeIf { it != NO_BINDING } }
 
     val quickJumpKeyCode: Flow<Int?> =
         dataStore.data.map { prefs -> prefs[QUICK_JUMP_KEY_CODE]?.takeIf { it != NO_BINDING } }
@@ -127,10 +119,6 @@ class AppPreferences(context: Context) {
         dataStore.edit { prefs -> prefs[APP_ENABLED] = enabled }
     }
 
-    suspend fun setDebugMode(enabled: Boolean) {
-        dataStore.edit { prefs -> prefs[DEBUG_MODE] = enabled }
-    }
-
     suspend fun setFocusHighlightEnabled(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[FOCUS_HIGHLIGHT_ENABLED] = enabled }
     }
@@ -153,10 +141,6 @@ class AppPreferences(context: Context) {
 
     suspend fun setJumpToLastKeyCode(keyCode: Int?) {
         dataStore.edit { prefs -> prefs[JUMP_TO_LAST_KEY_CODE] = keyCode ?: NO_BINDING }
-    }
-
-    suspend fun setJumpToFabKeyCode(keyCode: Int?) {
-        dataStore.edit { prefs -> prefs[JUMP_TO_FAB_KEY_CODE] = keyCode ?: NO_BINDING }
     }
 
     suspend fun setQuickJumpKeyCode(keyCode: Int?) {
