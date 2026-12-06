@@ -35,7 +35,6 @@ import com.dpadwarrior.betterdpad.views.dpadFocusHighlight
 fun SettingsList(
     state: SettingsState,
     onAppEnabledToggle: (Boolean) -> Unit,
-    onDebugToggle: (Boolean) -> Unit,
     onJumpToFirstChange: (Int?) -> Unit,
     onJumpToLastChange: (Int?) -> Unit,
     onJumpToFabChange: (Int?) -> Unit,
@@ -221,23 +220,6 @@ fun SettingsList(
             onChange = onOpenQuickSettingsChange
         )
         HorizontalDivider()
-        Text(
-            text = "Advanced",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-        )
-        ListItem(
-            headlineContent = { Text("Debug mode") },
-            trailingContent = {
-                Switch(
-                    checked = state.debugMode,
-                    onCheckedChange = onDebugToggle,
-                    modifier = Modifier.dpadFocusHighlight()
-                )
-            }
-        )
-        HorizontalDivider()
     }
 }
 
@@ -248,7 +230,6 @@ private fun SettingsListPreviewDisabled() {
         SettingsList(
             state = SettingsState(),
             onAppEnabledToggle = {},
-            onDebugToggle = {},
             onJumpToFirstChange = {},
             onJumpToLastChange = {},
             onJumpToFabChange = {},
@@ -278,7 +259,6 @@ private fun SettingsListPreviewWithBindings() {
     BetterDpadTheme {
         SettingsList(
             state = SettingsState(
-                debugMode = true,
                 focusHighlightEnabled = true,
                 jumpToFirst = AndroidKeyEvent.KEYCODE_POUND,
                 jumpToLast = AndroidKeyEvent.KEYCODE_0,
@@ -292,7 +272,6 @@ private fun SettingsListPreviewWithBindings() {
                 shizukuState = ShizukuState.READY
             ),
             onAppEnabledToggle = {},
-            onDebugToggle = {},
             onJumpToFirstChange = {},
             onJumpToLastChange = {},
             onJumpToFabChange = {},
@@ -323,7 +302,6 @@ private fun SettingsListPreviewShizukuNeedsPermission() {
         SettingsList(
             state = SettingsState(shizukuState = ShizukuState.NEEDS_PERMISSION),
             onAppEnabledToggle = {},
-            onDebugToggle = {},
             onJumpToFirstChange = {},
             onJumpToLastChange = {},
             onJumpToFabChange = {},

@@ -34,12 +34,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     val uiState = combine(
         prefs.isAppEnabled,
-        prefs.isDebugModeEnabled,
         prefs.jumpToFirstKeyCode,
         prefs.jumpToLastKeyCode,
         prefs.jumpToFabKeyCode
-    ) { appEnabled, debugMode, jumpToFirst, jumpToLast, jumpToFab ->
-        SettingsState(appEnabled, debugMode, jumpToFirst = jumpToFirst, jumpToLast = jumpToLast, jumpToFab = jumpToFab)
+    ) { appEnabled, jumpToFirst, jumpToLast, jumpToFab ->
+        SettingsState(appEnabled, jumpToFirst = jumpToFirst, jumpToLast = jumpToLast, jumpToFab = jumpToFab)
     }.combine(prefs.quickJumpKeyCode) { state, quickJump ->
         state.copy(quickJump = quickJump)
     }.combine(prefs.quickJumpHintStyle) { state, quickJumpHintStyle ->
@@ -79,10 +78,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setAppEnabled(enabled: Boolean) {
         viewModelScope.launch { prefs.setAppEnabled(enabled) }
-    }
-
-    fun setDebugMode(enabled: Boolean) {
-        viewModelScope.launch { prefs.setDebugMode(enabled) }
     }
 
     fun setFocusHighlightEnabled(enabled: Boolean) {

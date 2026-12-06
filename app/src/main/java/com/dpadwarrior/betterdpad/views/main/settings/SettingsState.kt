@@ -6,7 +6,6 @@ import com.dpadwarrior.betterdpad.shizuku.ShizukuState
 
 data class SettingsState(
     val appEnabled: Boolean = true,
-    val debugMode: Boolean = false,
     val focusHighlightEnabled: Boolean = false,
     val focusHighlightAppFilterMode: AppFilterMode = AppFilterMode.ALL_EXCEPT_SELECTED,
     val focusHighlightAppList: Set<String> = emptySet(),

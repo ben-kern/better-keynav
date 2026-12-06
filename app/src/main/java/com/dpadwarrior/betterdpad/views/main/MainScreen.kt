@@ -32,7 +32,6 @@ fun MainScreen(
     onEnableClick: () -> Unit,
     settingsState: SettingsState,
     onAppEnabledToggle: (Boolean) -> Unit,
-    onDebugToggle: (Boolean) -> Unit,
     onJumpToFirstChange: (Int?) -> Unit,
     onJumpToLastChange: (Int?) -> Unit,
     onJumpToFabChange: (Int?) -> Unit,
@@ -86,7 +85,6 @@ fun MainScreen(
             SettingsList(
                 state = settingsState,
                 onAppEnabledToggle = onAppEnabledToggle,
-                onDebugToggle = onDebugToggle,
                 onJumpToFirstChange = onJumpToFirstChange,
                 onJumpToLastChange = onJumpToLastChange,
                 onJumpToFabChange = onJumpToFabChange,
@@ -120,7 +118,6 @@ fun MainScreenPreview() {
             onEnableClick = {},
             settingsState = SettingsState(),
             onAppEnabledToggle = {},
-            onDebugToggle = {},
             onJumpToFirstChange = {},
             onJumpToLastChange = {},
             onJumpToFabChange = {},

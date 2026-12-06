@@ -48,7 +48,6 @@ class BetterDpadAccessibilityService : AccessibilityService() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val appEnabled = AtomicBoolean(true)
-    private val debugModeEnabled = AtomicBoolean(false)
     private val focusHighlightEnabled = AtomicBoolean(false)
     private val focusHighlightAppFilterMode = AtomicReference(AppFilterMode.ALL_EXCEPT_SELECTED)
     private val focusHighlightAppList = AtomicReference<Set<String>>(emptySet())
@@ -584,15 +583,6 @@ class BetterDpadAccessibilityService : AccessibilityService() {
             if (event.action == KeyEvent.ACTION_DOWN) {
                 Log.d("BetterDpad", "Input event received. Key code: ${event.keyCode}")
 
-                // Debug dump takes priority when STAR is pressed and debug mode is on.
-                if (event.keyCode == KeyEvent.KEYCODE_STAR && debugModeEnabled.get()) {
-                    Log.d("BetterDpad", "--- Dumping View Hierarchy ---")
-                    logViewHierarchy(rootNode, 0)
-                    Log.d("BetterDpad", "--- End of View Hierarchy ---")
-                    rootNode.recycle()
-                    return true
-                }
-
                 // System-wide actions (notifications, quick settings) - work everywhere,
                 // including from inside System UI itself (e.g. notifications -> quick settings).
                 val globalAction = globalActionFor(event.keyCode)
@@ -927,23 +917,6 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         return last
     }
 
-    private fun logViewHierarchy(node: AccessibilityNodeInfo?, depth: Int) {
-        if (node == null) return
-        val indent = "  ".repeat(depth)
-        val nodeInfo = "View: ${node.className}, " +
-                "Content-Description: ${node.contentDescription}, " +
-                "ID: [${node.viewIdResourceName}], " +
-                "Clickable: ${node.isClickable}, " +
-                "Focusable: ${node.isFocusable}"
-        Log.d("BetterDpad", "$indent$nodeInfo")
-
-        for (i in 0 until node.childCount) {
-            val child = node.getChild(i)
-            logViewHierarchy(child, depth + 1)
-            child?.recycle()
-        }
-    }
-
     override fun onServiceConnected() {
         super.onServiceConnected()
         val prefs = (application as BetterDpad).preferences
@@ -958,7 +931,6 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                 cancelTouchLock()
             }
         } }
-        serviceScope.launch { prefs.isDebugModeEnabled.collect { debugModeEnabled.set(it) } }
         serviceScope.launch { prefs.isFocusHighlightEnabled.collect { enabled ->
             focusHighlightEnabled.set(enabled)
             if (!enabled) focusHighlightOverlay.hide()

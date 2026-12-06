@@ -21,7 +21,6 @@ class AppPreferences(context: Context) {
     private val dataStore = context.applicationContext.dataStore
 
     private val APP_ENABLED = booleanPreferencesKey("app_enabled")
-    private val DEBUG_MODE = booleanPreferencesKey("debug_mode")
     private val FOCUS_HIGHLIGHT_ENABLED = booleanPreferencesKey("focus_highlight_enabled")
     private val FOCUS_HIGHLIGHT_APP_FILTER_MODE = stringPreferencesKey("focus_highlight_app_filter_mode")
     private val FOCUS_HIGHLIGHT_APP_LIST = stringSetPreferencesKey("focus_highlight_app_list")
@@ -47,9 +46,6 @@ class AppPreferences(context: Context) {
 
     val isAppEnabled: Flow<Boolean> =
         dataStore.data.map { prefs -> prefs[APP_ENABLED] ?: true }
-
-    val isDebugModeEnabled: Flow<Boolean> =
-        dataStore.data.map { prefs -> prefs[DEBUG_MODE] ?: false }
 
     val isFocusHighlightEnabled: Flow<Boolean> =
         dataStore.data.map { prefs -> prefs[FOCUS_HIGHLIGHT_ENABLED] ?: false }
@@ -125,10 +121,6 @@ class AppPreferences(context: Context) {
 
     suspend fun setAppEnabled(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[APP_ENABLED] = enabled }
-    }
-
-    suspend fun setDebugMode(enabled: Boolean) {
-        dataStore.edit { prefs -> prefs[DEBUG_MODE] = enabled }
     }
 
     suspend fun setFocusHighlightEnabled(enabled: Boolean) {
