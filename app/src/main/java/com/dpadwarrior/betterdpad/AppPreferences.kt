@@ -80,6 +80,11 @@ class AppPreferences(context: Context) {
             } ?: QuickJumpHintStyle.NUMBERS
         }
 
+    // True once the user has picked a hint style (first-run dialog or settings). A fresh install
+    // has nothing stored, which is what triggers the first-run hint style dialog.
+    val isQuickJumpHintStyleSet: Flow<Boolean> =
+        dataStore.data.map { prefs -> prefs.contains(QUICK_JUMP_HINT_STYLE) }
+
     val clickModifierKeyCode: Flow<Int?> =
         dataStore.data.map { prefs -> prefs[CLICK_MODIFIER_KEY_CODE]?.takeIf { it != NO_BINDING } }
 
