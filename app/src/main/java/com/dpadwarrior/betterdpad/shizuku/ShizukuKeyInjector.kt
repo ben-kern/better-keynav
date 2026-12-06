@@ -15,6 +15,17 @@ import rikka.shizuku.Shizuku
 enum class ShizukuState { UNAVAILABLE, NEEDS_PERMISSION, READY }
 
 /**
+ * Shizuku reuses a running user service whose tag and version match, and only replaces it (calling
+ * destroy() on the old one) when the version differs. Deriving the version from the install time
+ * means every install or update - including same-versionCode debug reinstalls - gets a service
+ * process running the new code instead of the previous APK's.
+ */
+private fun serviceVersion(context: Context): Int {
+    val installedAt = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+    return (installedAt xor (installedAt ushr 32)).toInt()
+}
+
+/**
  * Emulates real dpad key presses via Shizuku instead of accessibility-tree focus search, so
  * remapped keys work even in apps/screens that don't expose a proper accessibility focus tree
  * (custom-drawn UIs, games, etc). The actual `input keyevent` call happens in [DpadKeyService],
@@ -46,9 +57,10 @@ class ShizukuKeyInjector(private val context: Context) {
         ComponentName(context.packageName, DpadKeyService::class.java.name)
     )
         .daemon(false)
+        .tag("dpad_key_service")
         .processNameSuffix("dpad_key_service")
         .debuggable(false)
-        .version(1)
+        .version(serviceVersion(context))
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
