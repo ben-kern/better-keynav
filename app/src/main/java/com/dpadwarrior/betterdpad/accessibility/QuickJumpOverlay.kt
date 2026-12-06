@@ -14,9 +14,9 @@ import android.view.View
 import android.view.WindowManager
 
 /**
- * Draws a labeled badge (digits 0-9, or letters A-Z) over the focusable elements on the current
- * page for Quick Jump mode: pressing the matching key moves accessibility focus straight to it,
- * no confirm key needed. Unlike [FocusHighlightOverlay] (one window sized/positioned to a single
+ * Draws a labeled badge (digits or letters) over the focusable/clickable elements on the current
+ * page for Quick Jump mode: pressing the matching key moves focus straight to it (or clicks it
+ * while the click modifier is held), no confirm key needed. Unlike [FocusHighlightOverlay] (one window sized/positioned to a single
  * view), this is a single full-screen overlay window whose view draws every badge in one
  * [Canvas] pass.
  */
@@ -26,10 +26,31 @@ class QuickJumpOverlay(context: Context) {
     private val overlayView = QuickJumpOverlayView(context)
     private var isAttached = false
 
+    /**
+     * What the status badge at the top says: the mode (switches live to "Click mode" while the
+     * click modifier is held), how to reach the other mode, and page info when there's more than
+     * one page.
+     */
+    data class Status(
+        val clickMode: Boolean,
+        val modifierName: String?,
+        val page: Int,
+        val pageCount: Int,
+    ) {
+        val lines: List<String>
+            get() = listOfNotNull(
+                if (clickMode) "Click mode" else "Quick Jump",
+                listOfNotNull(
+                    modifierName?.takeUnless { clickMode }?.let { "hold $it to click" },
+                    "Page $page of $pageCount  ◄►".takeIf { pageCount > 1 },
+                ).joinToString("  ·  ").ifEmpty { null },
+            )
+    }
+
     /** Shows (or updates, e.g. after paging) the badges for the current page. */
-    fun show(labels: List<Pair<String, Rect>>, page: Int, pageCount: Int) {
+    fun show(labels: List<Pair<String, Rect>>, status: Status) {
         overlayView.labels = labels
-        overlayView.pageInfo = if (pageCount > 1) "Page $page of $pageCount  ◄► to browse" else null
+        overlayView.statusLines = status.lines
         try {
             if (!isAttached) {
                 windowManager.addView(overlayView, buildLayoutParams())
@@ -39,6 +60,11 @@ class QuickJumpOverlay(context: Context) {
             Log.w("BetterDpad", "Failed to show quick jump overlay", e)
             isAttached = false
         }
+    }
+
+    /** Updates only the status badge, e.g. when the click modifier is pressed or released. */
+    fun updateStatus(status: Status) {
+        overlayView.statusLines = status.lines
     }
 
     fun hide() {
@@ -79,8 +105,8 @@ private class QuickJumpOverlayView(context: Context) : View(context) {
             invalidate()
         }
 
-    /** Shown only when there's more than one page, hinting how to browse to the rest. */
-    var pageInfo: String? = null
+    /** Status badge lines: the mode first (drawn larger), then modifier hint and page info. */
+    var statusLines: List<String> = emptyList()
         set(value) {
             field = value
             invalidate()
@@ -120,6 +146,13 @@ private class QuickJumpOverlayView(context: Context) : View(context) {
         textAlign = Paint.Align.CENTER
     }
 
+    private val statusDetailTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textSize = 13f * density
+        textAlign = Paint.Align.CENTER
+    }
+    private val statusLineSpacing = 4f * density
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         for ((text, bounds) in labels) {
@@ -141,18 +174,22 @@ private class QuickJumpOverlayView(context: Context) : View(context) {
             )
         }
 
-        val text = pageInfo ?: return
-        val textWidth = pageInfoTextPaint.measureText(text)
+        if (statusLines.isEmpty()) return
+        val lines = statusLines.mapIndexed { i, line ->
+            line to if (i == 0) pageInfoTextPaint else statusDetailTextPaint
+        }
+        val textWidth = lines.maxOf { (line, paint) -> paint.measureText(line) }
+        val textHeight = lines.sumOf { (_, paint) -> paint.textSize.toDouble() }.toFloat() +
+            statusLineSpacing * (lines.size - 1)
         val badgeWidth = textWidth + pageInfoPaddingHorizontal * 2
-        val badgeHeight = pageInfoTextPaint.textSize + pageInfoPaddingVertical * 2
+        val badgeHeight = textHeight + pageInfoPaddingVertical * 2
         val left = (width - badgeWidth) / 2f
         val rect = RectF(left, pageInfoMarginTop, left + badgeWidth, pageInfoMarginTop + badgeHeight)
         canvas.drawRoundRect(rect, pageInfoCornerRadius, pageInfoCornerRadius, pageInfoBadgePaint)
-        canvas.drawText(
-            text,
-            width / 2f,
-            pageInfoMarginTop + pageInfoPaddingVertical + pageInfoTextPaint.textSize * 0.85f,
-            pageInfoTextPaint
-        )
+        var lineTop = pageInfoMarginTop + pageInfoPaddingVertical
+        for ((line, paint) in lines) {
+            canvas.drawText(line, width / 2f, lineTop + paint.textSize * 0.85f, paint)
+            lineTop += paint.textSize + statusLineSpacing
+        }
     }
 }

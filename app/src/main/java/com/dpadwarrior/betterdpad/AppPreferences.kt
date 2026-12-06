@@ -31,7 +31,9 @@ class AppPreferences(context: Context) {
     private val JUMP_TO_FAB_KEY_CODE = intPreferencesKey("jump_to_fab_key_code")
     private val QUICK_JUMP_KEY_CODE = intPreferencesKey("quick_jump_key_code")
     private val QUICK_JUMP_HINT_STYLE = stringPreferencesKey("quick_jump_hint_style")
-    private val CLICK_MODE_KEY_CODE = intPreferencesKey("click_mode_key_code")
+    // Replaces the old "click_mode_key_code" toggle binding, which is intentionally not migrated:
+    // a toggle key (often a letter or STAR) makes a poor held modifier.
+    private val CLICK_MODIFIER_KEY_CODE = intPreferencesKey("click_modifier_key_code")
     private val TOUCH_LOCK_KEY_CODE = intPreferencesKey("touch_lock_key_code")
     private val TOUCH_LOCK_APP_FILTER_MODE = stringPreferencesKey("touch_lock_app_filter_mode")
     private val TOUCH_LOCK_APP_LIST = stringSetPreferencesKey("touch_lock_app_list")
@@ -86,8 +88,8 @@ class AppPreferences(context: Context) {
             } ?: QuickJumpHintStyle.NUMBERS
         }
 
-    val clickModeKeyCode: Flow<Int?> =
-        dataStore.data.map { prefs -> prefs[CLICK_MODE_KEY_CODE]?.takeIf { it != NO_BINDING } }
+    val clickModifierKeyCode: Flow<Int?> =
+        dataStore.data.map { prefs -> prefs[CLICK_MODIFIER_KEY_CODE]?.takeIf { it != NO_BINDING } }
 
     val touchLockKeyCode: Flow<Int?> =
         dataStore.data.map { prefs -> prefs[TOUCH_LOCK_KEY_CODE]?.takeIf { it != NO_BINDING } }
@@ -167,8 +169,8 @@ class AppPreferences(context: Context) {
         dataStore.edit { prefs -> prefs[QUICK_JUMP_HINT_STYLE] = style.name }
     }
 
-    suspend fun setClickModeKeyCode(keyCode: Int?) {
-        dataStore.edit { prefs -> prefs[CLICK_MODE_KEY_CODE] = keyCode ?: NO_BINDING }
+    suspend fun setClickModifierKeyCode(keyCode: Int?) {
+        dataStore.edit { prefs -> prefs[CLICK_MODIFIER_KEY_CODE] = keyCode ?: NO_BINDING }
     }
 
     suspend fun setTouchLockKeyCode(keyCode: Int?) {
