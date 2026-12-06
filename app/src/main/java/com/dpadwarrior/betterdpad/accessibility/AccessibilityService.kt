@@ -16,6 +16,7 @@ import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import com.dpadwarrior.betterdpad.BetterDpad
+import com.dpadwarrior.betterdpad.BuildConfig
 import com.dpadwarrior.betterdpad.accessibility.appconfigs.AppAccessibilityConfig
 import com.dpadwarrior.betterdpad.accessibility.appconfigs.AppConfigLoader
 import com.dpadwarrior.betterdpad.accessibility.hints.AccessibilityNodeHintSource
@@ -171,7 +172,8 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                             "ID: ${source.viewIdResourceName}"
                     }
 
-                    Log.d("BetterDpad", "Current focused view: $currentFocusedViewInfo")
+                    // Per-event node details stay out of release logcat.
+                    if (BuildConfig.DEBUG) Log.d("BetterDpad", "Current focused view: $currentFocusedViewInfo")
 
                     lastFocusedViewInfo = currentFocusedViewInfo
                     updateFocusHighlight(source)
@@ -181,7 +183,8 @@ class BetterDpadAccessibilityService : AccessibilityService() {
             AccessibilityEvent.TYPE_VIEW_CLICKED -> {
                 event.source?.let { source ->
                     // Never log System UI node details: on the bouncer they name PIN keys.
-                    if (source.packageName != SYSTEM_UI_PACKAGE) {
+                    // Release builds don't log clicked-view details at all.
+                    if (BuildConfig.DEBUG && source.packageName != SYSTEM_UI_PACKAGE) {
                         val clickedViewInfo = "App: ${source.packageName}, " +
                                 "View: ${source.className}, " +
                                 "Content-Description: ${source.contentDescription}, " +
@@ -580,7 +583,8 @@ class BetterDpadAccessibilityService : AccessibilityService() {
             val appConfig = appConfigs[rootNode.packageName?.toString()]
 
             if (event.action == KeyEvent.ACTION_DOWN) {
-                Log.d("BetterDpad", "Input event received. Key code: ${event.keyCode}")
+                // Logging every key code would make release logcat a keylogger.
+                if (BuildConfig.DEBUG) Log.d("BetterDpad", "Input event received. Key code: ${event.keyCode}")
 
                 // System-wide actions (notifications, quick settings) - work everywhere,
                 // including from inside System UI itself (e.g. notifications -> quick settings).
@@ -600,7 +604,7 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                     val firstFocusableNode =
                         appConfig?.getElementOverride(AppAccessibilityConfig.ElementType.FIRST, rootNode)
                             ?: findFirstFocusable(rootNode)
-                    Log.d("BetterDpad", "First focusable node found: $firstFocusableNode")
+                    if (BuildConfig.DEBUG) Log.d("BetterDpad", "First focusable node found: $firstFocusableNode")
                     firstFocusableNode?.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
                     rootNode.recycle()
                     return true
@@ -612,7 +616,7 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                     val lastFocusableNode =
                         appConfig?.getElementOverride(AppAccessibilityConfig.ElementType.LAST, rootNode)
                             ?: findLastFocusable(rootNode)
-                    Log.d("BetterDpad", "Last focusable node found: $lastFocusableNode")
+                    if (BuildConfig.DEBUG) Log.d("BetterDpad", "Last focusable node found: $lastFocusableNode")
                     lastFocusableNode?.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
                     rootNode.recycle()
                     return true
@@ -700,7 +704,7 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                 ExitDirection.PREVIOUS -> focusables.getOrNull(index - 1)
                 ExitDirection.NEXT -> focusables.getOrNull(index + 1)
             }
-            Log.d("BetterDpad", "Exiting input field ($direction) to: $target")
+            if (BuildConfig.DEBUG) Log.d("BetterDpad", "Exiting input field ($direction) to: $target")
             return target?.performAction(AccessibilityNodeInfo.ACTION_FOCUS) ?: false
         } finally {
             focusedNode.recycle()
