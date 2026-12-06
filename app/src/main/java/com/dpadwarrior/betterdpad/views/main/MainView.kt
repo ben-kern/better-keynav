@@ -63,7 +63,7 @@ class MainView : ComponentActivity() {
                         onJumpToLastChange = settingsViewModel::setJumpToLast,
                         onQuickJumpChange = settingsViewModel::setQuickJump,
                         onQuickJumpHintStyleChange = settingsViewModel::setQuickJumpHintStyle,
-                        onClickModeKeyChange = settingsViewModel::setClickModeKeyCode,
+                        onClickModifierKeyChange = settingsViewModel::setClickModifierKeyCode,
                         onTouchLockKeyChange = settingsViewModel::setTouchLockKeyCode,
                         onNavigateToTouchLockAppFilter = { screen = Screen.TOUCH_LOCK_APP_FILTER },
                         onFocusHighlightToggle = settingsViewModel::setFocusHighlightEnabled,

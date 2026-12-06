@@ -8,6 +8,7 @@ import android.os.Looper
 import android.util.Log
 import android.os.Build
 import android.view.InputDevice
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ViewConfiguration
@@ -20,6 +21,8 @@ import com.dpadwarrior.betterdpad.BuildConfig
 import com.dpadwarrior.betterdpad.accessibility.appconfigs.AppAccessibilityConfig
 import com.dpadwarrior.betterdpad.accessibility.appconfigs.AppConfigLoader
 import com.dpadwarrior.betterdpad.accessibility.hints.AccessibilityNodeHintSource
+import com.dpadwarrior.betterdpad.accessibility.hints.ClickModifier
+import com.dpadwarrior.betterdpad.accessibility.hints.HintAlphabet
 import com.dpadwarrior.betterdpad.accessibility.hints.HintTarget
 import com.dpadwarrior.betterdpad.accessibility.hints.HintTargetCollector
 import com.dpadwarrior.betterdpad.accessibility.hints.HintWindow
@@ -56,7 +59,7 @@ class BetterDpadAccessibilityService : AccessibilityService() {
     private val jumpToFirstKeyCode = AtomicReference<Int?>(null)
     private val jumpToLastKeyCode = AtomicReference<Int?>(null)
     private val quickJumpKeyCode = AtomicReference<Int?>(null)
-    private val clickModeKeyCode = AtomicReference<Int?>(null)
+    private val clickModifierKeyCode = AtomicReference<Int?>(null)
     private val touchLockKeyCode = AtomicReference<Int?>(null)
     private val touchLockAppFilterMode = AtomicReference(AppFilterMode.ALL_EXCEPT_SELECTED)
     private val touchLockAppList = AtomicReference<Set<String>>(emptySet())
@@ -72,8 +75,8 @@ class BetterDpadAccessibilityService : AccessibilityService() {
     //   1. Focused but not yet editing - button mappings stay active, keystrokes are not typed
     //      into the field. This is the default when focus lands on the field.
     //   2. Input Mode - entered by pressing D-pad Select/Enter on the field, clicking it via
-    //      click mode, or automatically when the on-screen keyboard opens over it. All
-    //      interception is suspended so keystrokes type normally, and the InputModeOverlay
+    //      Quick Jump's click modifier, or automatically when the on-screen keyboard opens over
+    //      it. All interception is suspended so keystrokes type normally, and the InputModeOverlay
     //      banner is shown. Exited by pressing Back, when focus leaves the field, or when the
     //      keyboard closes (for a keyboard-started session).
     // Touched from onKeyEvent and onAccessibilityEvent, both on the service's main thread, so
@@ -138,7 +141,22 @@ class BetterDpadAccessibilityService : AccessibilityService() {
     // Holds every hint target across all pages; a hint press acts within the current page.
     private var quickJumpTargets: List<HintTarget<AccessibilityNodeInfo>>? = null
     private var quickJumpPageIndex: Int = 0
-    private var activeHintAction: HintAction = HintAction.FOCUS
+
+    // Hint label characters for the active session, fixed at entry (see HintAlphabet.build) so
+    // labels never change under the user mid-selection. Its size is the page size.
+    private var quickJumpAlphabet: List<Char> = emptyList()
+
+    // Whether the click modifier is currently held. Tracked on every key event, session or not,
+    // so holding it while pressing the Quick Jump key starts the session in click mode; while a
+    // session is active it decides, at the moment a hint is picked, whether that hint is clicked
+    // or focused, and drives the overlay's live "Click mode" indicator. Main thread only.
+    private var clickModifierHeld = false
+
+    // True when the modifier's DOWN was consumed by a hint session, so its UP must be consumed
+    // too even if the session has ended by then (e.g. hold modifier, pick a hint, release) -
+    // otherwise the app would see an UP without its DOWN. Conversely a modifier DOWN that
+    // reached the app before the session started keeps its UP passing through to the app.
+    private var clickModifierDownConsumed = false
 
     // Set whenever a key DOWN ends the Quick Jump session (back/toggle cancel, or a hint jump -
     // all of which null out quickJumpTargets). The matching key UP must be swallowed too: the
@@ -150,13 +168,11 @@ class BetterDpadAccessibilityService : AccessibilityService() {
     private var quickJumpKeyUpToSwallow: Int? = null
     private val quickJumpHintStyle = AtomicReference(QuickJumpHintStyle.NUMBERS)
 
-    // Letters give 26 hints per page (A-Z) instead of 10 (0-9) - handy on QWERTY hardware
+    // Letters give up to 26 hints per page (A-Z) instead of 10 (0-9) - handy on QWERTY hardware
     // keyboards where every hint is a single direct keypress with no modifier chord needed.
+    // Fewer when some of those keys are remapped to the d-pad.
     private val quickJumpPageSize: Int
-        get() = when (quickJumpHintStyle.get()) {
-            QuickJumpHintStyle.LETTERS -> 26
-            QuickJumpHintStyle.NUMBERS -> 10
-        }
+        get() = quickJumpAlphabet.size
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         when (event?.eventType) {
@@ -267,6 +283,8 @@ class BetterDpadAccessibilityService : AccessibilityService() {
     override fun onKeyEvent(event: KeyEvent?): Boolean {
         if (event == null) return super.onKeyEvent(event)
 
+        trackClickModifier(event)
+
         // Pass all keys through when the app is disabled.
         if (!appEnabled.get()) {
             Log.d("BetterDpad", "App is disabled. Skipping")
@@ -282,6 +300,38 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         if (handleTouchLockKey(event)) return true
 
         return handleKeyEvent(event)
+    }
+
+    /**
+     * The click modifier, or null when unbound. Ignored if it's the same key as the Quick Jump
+     * toggle, which can't double as a held modifier.
+     */
+    private fun activeClickModifier(): Int? =
+        clickModifierKeyCode.get()?.takeIf { it != quickJumpKeyCode.get() }
+
+    /**
+     * Keeps [clickModifierHeld] in sync and, during a hint session, refreshes the overlay's mode
+     * indicator the moment it changes. Only observes - consuming the event is up to
+     * [handleKeyEvent]. For a meta modifier (Shift, Alt, ...) every other key's meta state is
+     * also used to resync, so a missed UP (e.g. released while a binding dialog was capturing
+     * keys) can't leave click mode stuck on.
+     */
+    private fun trackClickModifier(event: KeyEvent) {
+        val modifier = activeClickModifier()
+        val held = when {
+            modifier == null -> false
+            event.keyCode == modifier -> when (event.action) {
+                KeyEvent.ACTION_DOWN -> true
+                KeyEvent.ACTION_UP -> false
+                else -> clickModifierHeld
+            }
+            ClickModifier.metaMaskFor(modifier) != 0 ->
+                (event.metaState and ClickModifier.metaMaskFor(modifier)) != 0
+            else -> clickModifierHeld
+        }
+        if (held == clickModifierHeld) return
+        clickModifierHeld = held
+        if (quickJumpTargets != null) quickJumpOverlay.updateStatus(quickJumpStatus())
     }
 
     /**
@@ -454,6 +504,27 @@ class BetterDpadAccessibilityService : AccessibilityService() {
 
     /** The regular key pipeline. Returns true if the event was consumed. */
     private fun handleKeyEvent(event: KeyEvent): Boolean {
+        // The click modifier (held state already tracked in trackClickModifier). During a hint
+        // session its DOWN is consumed - it only switches the mode, never picks a hint or
+        // cancels - and so is the matching UP, even after the session ends. Outside a session
+        // it's an ordinary key, and an UP whose DOWN reached the app goes to the app too.
+        val clickModifier = activeClickModifier()
+        if (clickModifier != null && event.keyCode == clickModifier) {
+            when (event.action) {
+                KeyEvent.ACTION_DOWN -> {
+                    clickModifierDownConsumed = quickJumpTargets != null
+                    if (clickModifierDownConsumed) return true
+                }
+                KeyEvent.ACTION_UP -> {
+                    if (clickModifierDownConsumed) {
+                        clickModifierDownConsumed = false
+                        return true
+                    }
+                    if (quickJumpTargets != null) return super.onKeyEvent(event)
+                }
+            }
+        }
+
         rootInActiveWindow?.let { rootNode ->
             // Quick Jump is modal: once active it owns every subsequent key event (digits,
             // paging, cancel) until it jumps or is cancelled/toggled off again.
@@ -474,8 +545,8 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                 return true
             }
 
-            // System UI (notification shade, lockscreen/bouncer) gets Quick Jump, Click Mode
-            // and d-pad remap, but not the per-app first/last bindings below. While one of
+            // System UI (notification shade, lockscreen/bouncer) gets Quick Jump (including its
+            // click modifier) and d-pad remap, but not the per-app first/last bindings below. While one of
             // its text fields is focused - the lockscreen password field, a notification's
             // inline reply - every key passes through untouched: typing a credential must never
             // be hijacked by remap or a hint toggle, and there's no Enter-to-edit step there.
@@ -490,8 +561,8 @@ class BetterDpadAccessibilityService : AccessibilityService() {
             // still active"). Suspends all interception so mapped keys type their literal
             // character normally. Entered when the user presses Enter / D-pad Select while an
             // editable field is focused (the deliberate "start editing" gesture), or clicks
-            // one via click mode, or automatically when a real on-screen keyboard opens over a
-            // focused editable field (e.g. a screen that auto-focuses its search box). Exited
+            // one via Quick Jump's click modifier, or automatically when a real on-screen
+            // keyboard opens over a focused editable field (e.g. a screen that auto-focuses its search box). Exited
             // by pressing Back (still passed through normally below, so the app's own Back
             // handling behaves as usual) or when focus otherwise leaves the field.
             val inputFocusedNode = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
@@ -622,21 +693,12 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                     return true
                 }
 
-                // Toggle Quick Jump: numbers every focusable element on screen so the user can
-                // type a number + confirm to jump straight to it.
+                // Toggle Quick Jump: labels every focusable/clickable element on screen so the
+                // user can type its label to focus it - or click it, with the click modifier held.
                 val quickJumpKey = quickJumpKeyCode.get()
                 if (quickJumpKey != null && event.keyCode == quickJumpKey) {
                     // rootNode isn't recycled: it may itself be one of the held hint targets.
-                    enterQuickJump(rootNode, HintAction.FOCUS)
-                    return true
-                }
-
-                // Toggle Click Mode: same hint mechanism as Quick Jump, but selecting a hint
-                // clicks the target instead of moving focus to it.
-                val clickModeKey = clickModeKeyCode.get()
-                if (clickModeKey != null && event.keyCode == clickModeKey) {
-                    // rootNode isn't recycled: it may itself be one of the held hint targets.
-                    enterQuickJump(rootNode, HintAction.CLICK)
+                    enterQuickJump(rootNode, event)
                     return true
                 }
             }
@@ -730,20 +792,58 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun enterQuickJump(rootNode: AccessibilityNodeInfo, action: HintAction) {
-        activeHintAction = action
-        // Click Mode also labels clickable-but-not-focusable nodes (QS tiles, notification
-        // actions, PIN pad keys); Quick Jump can only move input focus to focusable ones.
+    private fun enterQuickJump(rootNode: AccessibilityNodeInfo, triggerEvent: KeyEvent) {
+        val alphabet = buildHintAlphabet(triggerEvent)
+        if (alphabet.isEmpty()) {
+            statusToastOverlay.show("No hint keys left - they're all remapped to the D-pad")
+            rootNode.recycle()
+            return
+        }
+
+        // Clickable-but-not-focusable nodes (QS tiles, notification actions, PIN pad keys) are
+        // always labeled, not only while the click modifier is held: the modifier can be pressed
+        // or released at any moment, and relabeling then would move every hint just as the user
+        // is about to type one. Focusing such a target falls back to the nearest focusable
+        // ancestor - see focusHintTarget.
         val rowBucketPx = (32 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
         val targets = HintTargetCollector(AccessibilityNodeHintSource, rowBucketPx)
-            .collect(hintWindows(rootNode), includeClickable = action == HintAction.CLICK)
+            .collect(hintWindows(rootNode), includeClickable = true)
         if (targets.isEmpty()) return
 
+        quickJumpAlphabet = alphabet
         quickJumpTargets = targets
         quickJumpPageIndex = 0
         showQuickJumpPage()
         Log.d("BetterDpad", "Quick Jump entered with ${targets.size} targets over ${quickJumpPageCount()} page(s)")
     }
+
+    /**
+     * Hint characters for a new session: the style's alphabet minus whatever the d-pad-remapped
+     * keys (which page through hints) and a non-meta click modifier type on the keyboard that
+     * triggered Quick Jump.
+     */
+    private fun buildHintAlphabet(triggerEvent: KeyEvent): List<Char> {
+        val keyCharacterMap = try {
+            KeyCharacterMap.load(triggerEvent.deviceId)
+        } catch (e: KeyCharacterMap.UnavailableException) {
+            KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD)
+        }
+        val excluded = remappedDpadKeyCodes() + listOfNotNull(activeClickModifier())
+        return HintAlphabet.build(quickJumpHintStyle.get(), excluded) { keyCode ->
+            keyCharacterMap.get(keyCode, 0).takeIf { it > 0 }?.toChar()
+        }
+    }
+
+    /** Keys currently remapped to d-pad functions - none while d-pad remapping is switched off. */
+    private fun remappedDpadKeyCodes(): List<Int> =
+        if (!dpadModeEnabled.get()) emptyList()
+        else listOfNotNull(
+            dpadUpKeyCode.get(),
+            dpadDownKeyCode.get(),
+            dpadLeftKeyCode.get(),
+            dpadRightKeyCode.get(),
+            dpadSelectKeyCode.get(),
+        )
 
     /**
      * The active window plus any System UI windows (heads-up notifications, status bar) on
@@ -788,10 +888,14 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         return if (total == 0) 0 else (total + quickJumpPageSize - 1) / quickJumpPageSize
     }
 
-    private fun quickJumpHintLabel(index: Int): String = when (quickJumpHintStyle.get()) {
-        QuickJumpHintStyle.LETTERS -> ('A' + index).toString()
-        QuickJumpHintStyle.NUMBERS -> index.toString()
-    }
+    private fun quickJumpHintLabel(index: Int): String = quickJumpAlphabet[index].toString()
+
+    private fun quickJumpStatus() = QuickJumpOverlay.Status(
+        clickMode = clickModifierHeld,
+        modifierName = activeClickModifier()?.let { KeyEvent.keyCodeToString(it).removePrefix("KEYCODE_") },
+        page = quickJumpPageIndex + 1,
+        pageCount = quickJumpPageCount(),
+    )
 
     private fun showQuickJumpPage() {
         val targets = quickJumpTargets ?: return
@@ -799,7 +903,7 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         val pageStart = quickJumpPageIndex * pageSize
         val pageTargets = targets.subList(pageStart, (pageStart + pageSize).coerceAtMost(targets.size))
         val labels = pageTargets.mapIndexed { index, target -> quickJumpHintLabel(index) to target.bounds.toRect() }
-        quickJumpOverlay.show(labels, quickJumpPageIndex + 1, quickJumpPageCount())
+        quickJumpOverlay.show(labels, quickJumpStatus())
     }
 
     private fun handleQuickJumpKeyEvent(event: KeyEvent) {
@@ -824,24 +928,24 @@ class BetterDpadAccessibilityService : AccessibilityService() {
             return
         }
 
-        // Either toggle key cancels the active session - only one hint session (Quick Jump or
-        // Click Mode) can be active at a time, so there's no ambiguity about which one to cancel.
-        if (event.keyCode == quickJumpKeyCode.get() || event.keyCode == clickModeKeyCode.get()) {
+        // The toggle key cancels the active session.
+        if (event.keyCode == quickJumpKeyCode.get()) {
             Log.d("BetterDpad", "Quick Jump cancelled via toggle key")
             exitQuickJump()
             return
         }
 
         // Page browsing accepts either a real hardware dpad press or the user's remapped
-        // left/right binding, same as the rest of the app's dpad handling.
-        if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || event.keyCode == dpadRightKeyCode.get()) {
+        // left/right binding, same as the rest of the app's dpad handling. Remapped keys' own
+        // characters are left out of the hint alphabet, so they always reach this check.
+        if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || isRemappedDpadKey(event.keyCode, dpadRightKeyCode)) {
             if (quickJumpPageIndex < quickJumpPageCount() - 1) {
                 quickJumpPageIndex++
                 showQuickJumpPage()
             }
             return
         }
-        if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == dpadLeftKeyCode.get()) {
+        if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || isRemappedDpadKey(event.keyCode, dpadLeftKeyCode)) {
             if (quickJumpPageIndex > 0) {
                 quickJumpPageIndex--
                 showQuickJumpPage()
@@ -849,48 +953,87 @@ class BetterDpadAccessibilityService : AccessibilityService() {
             return
         }
 
-        Log.d("BetterDpad", "Quick Jump: unhandled key code ${event.keyCode}")
+        if (BuildConfig.DEBUG) Log.d("BetterDpad", "Quick Jump: unhandled key code ${event.keyCode}")
     }
+
+    private fun isRemappedDpadKey(keyCode: Int, binding: AtomicReference<Int?>): Boolean =
+        dpadModeEnabled.get() && keyCode == binding.get()
 
     // Resolved via the key character map (not a raw keyCode range check): on hardware keyboards
     // with a modifier-chord number row (e.g. Alt+letter), the physical key is a letter - only the
     // character map, given the currently-held meta state, knows what it actually produces.
+    // The click modifier's own meta bits are ignored first, so e.g. Shift+1 with a Shift modifier
+    // still picks "1" (to click it). If that types no hint, the full meta state is tried too: with
+    // an Alt modifier on an Alt-chord number row the digit only exists with Alt held - the hint
+    // still works, it just always clicks (the settings screen warns about this combination).
     private fun resolveQuickJumpHintIndex(event: KeyEvent): Int? {
-        val resolvedChar = event.unicodeChar.toChar()
-        return when (quickJumpHintStyle.get()) {
-            QuickJumpHintStyle.LETTERS -> resolvedChar.uppercaseChar().takeIf { it in 'A'..'Z' }?.minus('A')
-            QuickJumpHintStyle.NUMBERS -> resolvedChar.takeIf { it in '0'..'9' }?.minus('0')
-        }
+        val modifier = activeClickModifier()
+        if (event.keyCode == modifier) return null
+        val withoutModifier = event.getUnicodeChar(ClickModifier.stripFrom(event.metaState, modifier))
+        return HintAlphabet.indexOf(quickJumpAlphabet, withoutModifier.toHintChar())
+            ?: HintAlphabet.indexOf(quickJumpAlphabet, event.unicodeChar.toHintChar())
     }
+
+    private fun Int.toHintChar(): Char? = takeIf { it > 0 }?.toChar()
 
     private fun jumpToQuickJumpHint(hintIndex: Int) {
         val targets = quickJumpTargets ?: return
         val index = quickJumpPageIndex * quickJumpPageSize + hintIndex
         val target = targets.getOrNull(index)
+        // Decided at the moment of the pick, so pressing/releasing the modifier mid-session works.
+        val action = if (clickModifierHeld) HintAction.CLICK else HintAction.FOCUS
         // System UI targets are logged without hint index or node details - on the bouncer
         // either would reveal which PIN key was pressed.
         if (target?.node?.packageName == SYSTEM_UI_PACKAGE) {
             Log.d("BetterDpad", "Quick Jump acted on a System UI target")
-        } else {
-            Log.d("BetterDpad", "Quick Jump hint $hintIndex on page $quickJumpPageIndex -> $target")
+        } else if (BuildConfig.DEBUG) {
+            Log.d("BetterDpad", "Quick Jump $action hint $hintIndex on page $quickJumpPageIndex -> $target")
         }
-        val action = when (activeHintAction) {
-            HintAction.FOCUS -> AccessibilityNodeInfo.ACTION_FOCUS
-            HintAction.CLICK -> AccessibilityNodeInfo.ACTION_CLICK
+        when (action) {
+            HintAction.FOCUS -> target?.node?.let(::focusHintTarget)
+            HintAction.CLICK -> target?.node?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         }
-        target?.node?.performAction(action)
 
         // Clicking an input element starts editing it, so go straight to Input Mode (state 2)
         // and show the banner - matching what happens when the user presses Enter on a focused
-        // field. Merely focusing one (Quick Jump) leaves it in state 1, mappings still active.
-        if (activeHintAction == HintAction.CLICK && target?.node?.isEditable == true) {
-            Log.d("BetterDpad", "Input mode entered via click mode")
+        // field. Merely focusing one leaves it in state 1, mappings still active.
+        if (action == HintAction.CLICK && target?.node?.isEditable == true) {
+            Log.d("BetterDpad", "Input mode entered via click modifier")
             target.node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
             isInputModeActive = true
             inputModeFromIme = false
             inputModeOverlay.show()
         }
         exitQuickJump()
+    }
+
+    /**
+     * Focuses a hint target. Targets that are clickable but not focusable (QS tiles,
+     * notification actions, PIN pad keys) can't take input focus themselves, so focus goes to
+     * the nearest focusable ancestor instead - the closest spot the d-pad can reach. With none,
+     * a toast points the user at the click modifier, since clicking is all such a target supports.
+     */
+    private fun focusHintTarget(node: AccessibilityNodeInfo) {
+        if (node.isFocusable) {
+            node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+            return
+        }
+        var ancestor = node.parent
+        while (ancestor != null) {
+            if (ancestor.isFocusable) {
+                ancestor.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                ancestor.recycle()
+                return
+            }
+            val next = ancestor.parent
+            ancestor.recycle()
+            ancestor = next
+        }
+        val modifierName = activeClickModifier()?.let { KeyEvent.keyCodeToString(it).removePrefix("KEYCODE_") }
+        statusToastOverlay.show(
+            if (modifierName != null) "Can't focus that - hold $modifierName to click it"
+            else "Can't focus that - set a click modifier to click it"
+        )
     }
 
     private fun findFirstFocusable(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
@@ -936,7 +1079,13 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         serviceScope.launch { prefs.jumpToLastKeyCode.collect { jumpToLastKeyCode.set(it) } }
         serviceScope.launch { prefs.quickJumpKeyCode.collect { quickJumpKeyCode.set(it) } }
         serviceScope.launch { prefs.quickJumpHintStyle.collect { quickJumpHintStyle.set(it) } }
-        serviceScope.launch { prefs.clickModeKeyCode.collect { clickModeKeyCode.set(it) } }
+        serviceScope.launch { prefs.clickModifierKeyCode.collect { keyCode ->
+            // A rebind invalidates any held/consumed state tracked for the old key.
+            if (keyCode != clickModifierKeyCode.getAndSet(keyCode)) {
+                clickModifierHeld = false
+                clickModifierDownConsumed = false
+            }
+        } }
         serviceScope.launch { prefs.touchLockAppFilterMode.collect {
             touchLockAppFilterMode.set(it)
             syncTouchBlocking()

@@ -42,8 +42,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         state.copy(quickJump = quickJump)
     }.combine(prefs.quickJumpHintStyle) { state, quickJumpHintStyle ->
         state.copy(quickJumpHintStyle = quickJumpHintStyle)
-    }.combine(prefs.clickModeKeyCode) { state, clickModeKeyCode ->
-        state.copy(clickModeKeyCode = clickModeKeyCode)
+    }.combine(prefs.clickModifierKeyCode) { state, clickModifierKeyCode ->
+        state.copy(clickModifierKeyCode = clickModifierKeyCode)
     }.combine(prefs.touchLockKeyCode) { state, touchLockKeyCode ->
         state.copy(touchLockKeyCode = touchLockKeyCode)
     }.combine(prefs.touchLockAppFilterMode) { state, mode ->
@@ -126,8 +126,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { prefs.setQuickJumpHintStyle(style) }
     }
 
-    fun setClickModeKeyCode(keyCode: Int?) {
-        viewModelScope.launch { prefs.setClickModeKeyCode(keyCode) }
+    fun setClickModifierKeyCode(keyCode: Int?) {
+        viewModelScope.launch { prefs.setClickModifierKeyCode(keyCode) }
     }
 
     fun setTouchLockKeyCode(keyCode: Int?) {

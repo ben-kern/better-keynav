@@ -35,12 +35,12 @@ data class HintWindow<N>(
 data class HintTarget<N>(val node: N, val bounds: HintBounds)
 
 /**
- * Collects Quick Jump / Click Mode hint targets across windows and orders them for labeling.
+ * Collects Quick Jump hint targets across windows and orders them for labeling.
  *
  * - Windows: the active window plus any System UI windows over it; everything else (other
  *   apps' windows in split screen, the IME, accessibility overlays) is ignored.
- * - Nodes: visible, non-empty, and focusable - or, when [includeClickable] is set (Click Mode),
- *   clickable too, since System UI and Compose controls (QS tiles, notification actions, PIN pad
+ * - Nodes: visible, non-empty, and focusable - or, when [includeClickable] is set (always, for
+ *   Quick Jump), clickable too, since System UI and Compose controls (QS tiles, notification actions, PIN pad
  *   keys) are often clickable without being focusable.
  * - Occlusion: a node whose center lies under a higher-layer included window is dropped, so e.g.
  *   app content behind a heads-up notification doesn't get a hint that can't be seen.

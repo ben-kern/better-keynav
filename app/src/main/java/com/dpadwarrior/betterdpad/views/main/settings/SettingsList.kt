@@ -27,6 +27,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.dpadwarrior.betterdpad.accessibility.AppFilterMode
 import com.dpadwarrior.betterdpad.accessibility.QuickJumpHintStyle
+import com.dpadwarrior.betterdpad.accessibility.hints.ClickModifier
 import com.dpadwarrior.betterdpad.shizuku.ShizukuState
 import com.dpadwarrior.betterdpad.views.BetterDpadTheme
 import com.dpadwarrior.betterdpad.views.dpadFocusHighlight
@@ -39,7 +40,7 @@ fun SettingsList(
     onJumpToLastChange: (Int?) -> Unit,
     onQuickJumpChange: (Int?) -> Unit,
     onQuickJumpHintStyleChange: (QuickJumpHintStyle) -> Unit,
-    onClickModeKeyChange: (Int?) -> Unit,
+    onClickModifierKeyChange: (Int?) -> Unit,
     onTouchLockKeyChange: (Int?) -> Unit,
     onNavigateToTouchLockAppFilter: () -> Unit,
     onFocusHighlightToggle: (Boolean) -> Unit,
@@ -93,16 +94,17 @@ fun SettingsList(
         HorizontalDivider()
         KeyBindingListItem(
             label = "Quick Jump",
-            description = "Labels every focusable element on screen - type its key to jump straight to it",
+            description = "Labels every focusable or clickable element on screen - type its key " +
+                "to jump straight to it",
             keyCode = state.quickJump,
             onChange = onQuickJumpChange
         )
         HorizontalDivider()
         KeyBindingListItem(
-            label = "Click mode",
-            description = "Labels every focusable element on screen - type its key to click it",
-            keyCode = state.clickModeKeyCode,
-            onChange = onClickModeKeyChange
+            label = "Click mode modifier",
+            description = clickModifierDescription(state.clickModifierKeyCode, state.quickJumpHintStyle),
+            keyCode = state.clickModifierKeyCode,
+            onChange = onClickModifierKeyChange
         )
         HorizontalDivider()
         KeyBindingListItem(
@@ -227,7 +229,7 @@ private fun SettingsListPreviewDisabled() {
             onJumpToLastChange = {},
             onQuickJumpChange = {},
             onQuickJumpHintStyleChange = {},
-            onClickModeKeyChange = {},
+            onClickModifierKeyChange = {},
             onTouchLockKeyChange = {},
             onNavigateToTouchLockAppFilter = {},
             onFocusHighlightToggle = {},
@@ -267,7 +269,7 @@ private fun SettingsListPreviewWithBindings() {
             onJumpToLastChange = {},
             onQuickJumpChange = {},
             onQuickJumpHintStyleChange = {},
-            onClickModeKeyChange = {},
+            onClickModifierKeyChange = {},
             onTouchLockKeyChange = {},
             onNavigateToTouchLockAppFilter = {},
             onFocusHighlightToggle = {},
@@ -296,7 +298,7 @@ private fun SettingsListPreviewShizukuNeedsPermission() {
             onJumpToLastChange = {},
             onQuickJumpChange = {},
             onQuickJumpHintStyleChange = {},
-            onClickModeKeyChange = {},
+            onClickModifierKeyChange = {},
             onTouchLockKeyChange = {},
             onNavigateToTouchLockAppFilter = {},
             onFocusHighlightToggle = {},
@@ -392,6 +394,17 @@ private fun KeyBindingListItem(
     }
 }
 
+private fun clickModifierDescription(keyCode: Int?, hintStyle: QuickJumpHintStyle): String {
+    val base = "Hold this key during Quick Jump to click a hinted element instead of focusing it. " +
+        "Shift works best"
+    return if (hintStyle == QuickJumpHintStyle.NUMBERS && ClickModifier.conflictsWithNumberHints(keyCode)) {
+        "$base. Warning: many hardware keyboards need Alt to type digits, so with Numbers hints " +
+            "every pick would click - choose another key or switch to Letters"
+    } else {
+        base
+    }
+}
+
 private val QuickJumpHintStyle.label: String
     get() = when (this) {
         QuickJumpHintStyle.NUMBERS -> "Numbers"
@@ -411,7 +424,8 @@ private fun QuickJumpHintStyleListItem(
             supportingContent = {
                 Text(
                     "Numbers (0-9, 10 per page) or letters (A-Z, 26 per page) - letters suit QWERTY " +
-                        "hardware keyboards better. Used by both Quick Jump and Click mode"
+                        "hardware keyboards better. Keys remapped to D-pad are skipped, since " +
+                        "they browse between pages"
                 )
             },
             trailingContent = {

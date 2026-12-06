@@ -14,7 +14,7 @@ data class SettingsState(
     val jumpToLast: Int? = null,
     val quickJump: Int? = null,
     val quickJumpHintStyle: QuickJumpHintStyle = QuickJumpHintStyle.NUMBERS,
-    val clickModeKeyCode: Int? = null,
+    val clickModifierKeyCode: Int? = null,
     val touchLockKeyCode: Int? = null,
     val touchLockAppFilterMode: AppFilterMode = AppFilterMode.ALL_EXCEPT_SELECTED,
     val touchLockAppList: Set<String> = emptySet(),
