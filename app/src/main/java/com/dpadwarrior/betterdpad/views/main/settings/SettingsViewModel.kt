@@ -9,7 +9,9 @@ import com.dpadwarrior.betterdpad.accessibility.AppFilterMode
 import com.dpadwarrior.betterdpad.accessibility.QuickJumpHintStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -76,6 +78,15 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }.combine(shizukuKeyInjector.state) { state, shizukuState ->
         state.copy(shizukuState = shizukuState)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsState())
+
+    /**
+     * Whether to show the first-run hint style dialog: true when no hint style has ever been
+     * stored. Starts as null while DataStore loads, so the dialog never flashes on launch for
+     * users who already picked a style.
+     */
+    val showHintStyleOnboarding: StateFlow<Boolean?> = prefs.isQuickJumpHintStyleSet
+        .map { isSet -> !isSet }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun setAppEnabled(enabled: Boolean) {
         viewModelScope.launch { prefs.setAppEnabled(enabled) }

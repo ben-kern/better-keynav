@@ -53,6 +53,13 @@ class MainView : ComponentActivity() {
                     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                 }
 
+                // Null while DataStore loads - only show once we know no style was ever stored.
+                val showHintStyleOnboarding by settingsViewModel.showHintStyleOnboarding
+                    .collectAsStateWithLifecycle()
+                if (showHintStyleOnboarding == true) {
+                    HintStyleOnboardingDialog(onSelect = settingsViewModel::setQuickJumpHintStyle)
+                }
+
                 when (screen) {
                     Screen.MAIN -> MainScreen(
                         serviceEnabled = serviceEnabled,
