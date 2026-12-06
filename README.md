@@ -11,7 +11,8 @@ annoying. Everything is opt-in: bind a key to a feature in the app and it starts
 
 - **Jump to first / last element**: skip straight to the first or last focusable thing on screen instead of
   tabbing around forever.
-- **Quick Jump**: press your Quick Jump key and every focusable element on screen gets a small hint label.
+- **Quick Jump**: press your Quick Jump key and every focusable or tappable element on screen gets a small
+  hint label.
   Type a hint to jump focus straight to that element. If there are more targets than fit on one page, D-pad
   left/right flips between pages. Back (or the Quick Jump key again) cancels.
   - **Hint style**: choose **Numbers** (0–9, 10 per page) or **Letters** (A–Z, up to 26 per page). The app
@@ -21,7 +22,9 @@ annoying. Everything is opt-in: bind a key to a feature in the app and it starts
     working as D-pad keys, e.g. for flipping pages.
 - **Click mode**: while Quick Jump is open, hold your Click mode modifier key (you choose which key) and the
   indicator switches to "Click mode". Typing a hint while holding it *clicks* the element instead of just
-  focusing it. Click mode also labels things that can be tapped but not focused, like quick settings tiles.
+  focusing it. Holding the key before you press Quick Jump starts straight in Click mode. Things that can be
+  tapped but not focused (like quick settings tiles) are labelled too; without the modifier, picking one moves
+  focus to the nearest focusable thing around it.
 - **Focus highlight**: draws a clear border around whatever has D-pad focus. Some phones hide the normal
   focus ring, which makes D-pad navigation pretty much guesswork. You can limit it to (or exclude) specific
   apps.
