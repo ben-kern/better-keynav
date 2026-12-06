@@ -54,7 +54,6 @@ class BetterDpadAccessibilityService : AccessibilityService() {
     private val dpadModeEnabled = AtomicBoolean(true)
     private val jumpToFirstKeyCode = AtomicReference<Int?>(null)
     private val jumpToLastKeyCode = AtomicReference<Int?>(null)
-    private val jumpToFabKeyCode = AtomicReference<Int?>(null)
     private val quickJumpKeyCode = AtomicReference<Int?>(null)
     private val clickModeKeyCode = AtomicReference<Int?>(null)
     private val touchLockKeyCode = AtomicReference<Int?>(null)
@@ -473,7 +472,7 @@ class BetterDpadAccessibilityService : AccessibilityService() {
             }
 
             // System UI (notification shade, lockscreen/bouncer) gets Quick Jump, Click Mode
-            // and d-pad remap, but not the per-app first/last/FAB bindings below. While one of
+            // and d-pad remap, but not the per-app first/last bindings below. While one of
             // its text fields is focused - the lockscreen password field, a notification's
             // inline reply - every key passes through untouched: typing a credential must never
             // be hijacked by remap or a hint toggle, and there's no Enter-to-edit step there.
@@ -594,7 +593,7 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                 }
 
                 // Jump to first focusable element (per-app override, then generic tree-walk).
-                // First/last/FAB are per-app navigation helpers; in System UI their keys pass
+                // First/last are per-app navigation helpers; in System UI their keys pass
                 // through untouched.
                 val firstKey = jumpToFirstKeyCode.get()
                 if (!isSystemUi && firstKey != null && event.keyCode == firstKey) {
@@ -617,15 +616,6 @@ class BetterDpadAccessibilityService : AccessibilityService() {
                     lastFocusableNode?.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
                     rootNode.recycle()
                     return true
-                }
-
-                // Jump to FAB (per-app).
-                val fabKey = jumpToFabKeyCode.get()
-                if (!isSystemUi && fabKey != null && event.keyCode == fabKey) {
-                    val handled = appConfig?.focusFab(rootNode) ?: false
-                    rootNode.recycle()
-                    if (handled) return true
-                    return super.onKeyEvent(event)
                 }
 
                 // Toggle Quick Jump: numbers every focusable element on screen so the user can
@@ -940,7 +930,6 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         serviceScope.launch { prefs.isDpadModeEnabled.collect { dpadModeEnabled.set(it) } }
         serviceScope.launch { prefs.jumpToFirstKeyCode.collect { jumpToFirstKeyCode.set(it) } }
         serviceScope.launch { prefs.jumpToLastKeyCode.collect { jumpToLastKeyCode.set(it) } }
-        serviceScope.launch { prefs.jumpToFabKeyCode.collect { jumpToFabKeyCode.set(it) } }
         serviceScope.launch { prefs.quickJumpKeyCode.collect { quickJumpKeyCode.set(it) } }
         serviceScope.launch { prefs.quickJumpHintStyle.collect { quickJumpHintStyle.set(it) } }
         serviceScope.launch { prefs.clickModeKeyCode.collect { clickModeKeyCode.set(it) } }

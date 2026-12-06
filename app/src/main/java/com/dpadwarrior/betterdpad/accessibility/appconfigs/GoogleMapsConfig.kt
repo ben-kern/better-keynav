@@ -6,8 +6,6 @@ class GoogleMapsConfig : AppAccessibilityConfig() {
 
     override val packageName: String = "com.google.android.apps.maps"
 
-    override val fabLabel = "Re-center map to your location"
-
     override fun getElementOverride(
         elementType: ElementType,
         rootNode: AccessibilityNodeInfo?

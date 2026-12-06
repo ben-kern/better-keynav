@@ -12,7 +12,6 @@ data class SettingsState(
     val dpadModeEnabled: Boolean = true,
     val jumpToFirst: Int? = null,
     val jumpToLast: Int? = null,
-    val jumpToFab: Int? = null,
     val quickJump: Int? = null,
     val quickJumpHintStyle: QuickJumpHintStyle = QuickJumpHintStyle.NUMBERS,
     val clickModeKeyCode: Int? = null,

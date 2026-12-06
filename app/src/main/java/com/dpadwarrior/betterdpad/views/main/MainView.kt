@@ -61,7 +61,6 @@ class MainView : ComponentActivity() {
                         onAppEnabledToggle = settingsViewModel::setAppEnabled,
                         onJumpToFirstChange = settingsViewModel::setJumpToFirst,
                         onJumpToLastChange = settingsViewModel::setJumpToLast,
-                        onJumpToFabChange = settingsViewModel::setJumpToFab,
                         onQuickJumpChange = settingsViewModel::setQuickJump,
                         onQuickJumpHintStyleChange = settingsViewModel::setQuickJumpHintStyle,
                         onClickModeKeyChange = settingsViewModel::setClickModeKeyCode,

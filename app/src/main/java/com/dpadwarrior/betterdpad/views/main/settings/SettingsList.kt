@@ -37,7 +37,6 @@ fun SettingsList(
     onAppEnabledToggle: (Boolean) -> Unit,
     onJumpToFirstChange: (Int?) -> Unit,
     onJumpToLastChange: (Int?) -> Unit,
-    onJumpToFabChange: (Int?) -> Unit,
     onQuickJumpChange: (Int?) -> Unit,
     onQuickJumpHintStyleChange: (QuickJumpHintStyle) -> Unit,
     onClickModeKeyChange: (Int?) -> Unit,
@@ -90,12 +89,6 @@ fun SettingsList(
             label = "Jump to last element",
             keyCode = state.jumpToLast,
             onChange = onJumpToLastChange
-        )
-        HorizontalDivider()
-        KeyBindingListItem(
-            label = "Jump to FAB",
-            keyCode = state.jumpToFab,
-            onChange = onJumpToFabChange
         )
         HorizontalDivider()
         KeyBindingListItem(
@@ -232,7 +225,6 @@ private fun SettingsListPreviewDisabled() {
             onAppEnabledToggle = {},
             onJumpToFirstChange = {},
             onJumpToLastChange = {},
-            onJumpToFabChange = {},
             onQuickJumpChange = {},
             onQuickJumpHintStyleChange = {},
             onClickModeKeyChange = {},
@@ -262,7 +254,6 @@ private fun SettingsListPreviewWithBindings() {
                 focusHighlightEnabled = true,
                 jumpToFirst = AndroidKeyEvent.KEYCODE_POUND,
                 jumpToLast = AndroidKeyEvent.KEYCODE_0,
-                jumpToFab = AndroidKeyEvent.KEYCODE_STAR,
                 dpadUp = AndroidKeyEvent.KEYCODE_W,
                 dpadDown = AndroidKeyEvent.KEYCODE_S,
                 dpadLeft = AndroidKeyEvent.KEYCODE_A,
@@ -274,7 +265,6 @@ private fun SettingsListPreviewWithBindings() {
             onAppEnabledToggle = {},
             onJumpToFirstChange = {},
             onJumpToLastChange = {},
-            onJumpToFabChange = {},
             onQuickJumpChange = {},
             onQuickJumpHintStyleChange = {},
             onClickModeKeyChange = {},
@@ -304,7 +294,6 @@ private fun SettingsListPreviewShizukuNeedsPermission() {
             onAppEnabledToggle = {},
             onJumpToFirstChange = {},
             onJumpToLastChange = {},
-            onJumpToFabChange = {},
             onQuickJumpChange = {},
             onQuickJumpHintStyleChange = {},
             onClickModeKeyChange = {},

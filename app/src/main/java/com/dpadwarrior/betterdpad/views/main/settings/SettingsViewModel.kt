@@ -35,10 +35,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     val uiState = combine(
         prefs.isAppEnabled,
         prefs.jumpToFirstKeyCode,
-        prefs.jumpToLastKeyCode,
-        prefs.jumpToFabKeyCode
-    ) { appEnabled, jumpToFirst, jumpToLast, jumpToFab ->
-        SettingsState(appEnabled, jumpToFirst = jumpToFirst, jumpToLast = jumpToLast, jumpToFab = jumpToFab)
+        prefs.jumpToLastKeyCode
+    ) { appEnabled, jumpToFirst, jumpToLast ->
+        SettingsState(appEnabled, jumpToFirst = jumpToFirst, jumpToLast = jumpToLast)
     }.combine(prefs.quickJumpKeyCode) { state, quickJump ->
         state.copy(quickJump = quickJump)
     }.combine(prefs.quickJumpHintStyle) { state, quickJumpHintStyle ->
@@ -117,10 +116,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setJumpToLast(keyCode: Int?) {
         viewModelScope.launch { prefs.setJumpToLastKeyCode(keyCode) }
-    }
-
-    fun setJumpToFab(keyCode: Int?) {
-        viewModelScope.launch { prefs.setJumpToFabKeyCode(keyCode) }
     }
 
     fun setQuickJump(keyCode: Int?) {

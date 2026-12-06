@@ -27,7 +27,6 @@ class AppPreferences(context: Context) {
     private val DPAD_MODE_ENABLED = booleanPreferencesKey("dpad_mode_enabled")
     private val JUMP_TO_FIRST_KEY_CODE = intPreferencesKey("jump_to_first_key_code")
     private val JUMP_TO_LAST_KEY_CODE = intPreferencesKey("jump_to_last_key_code")
-    private val JUMP_TO_FAB_KEY_CODE = intPreferencesKey("jump_to_fab_key_code")
     private val QUICK_JUMP_KEY_CODE = intPreferencesKey("quick_jump_key_code")
     private val QUICK_JUMP_HINT_STYLE = stringPreferencesKey("quick_jump_hint_style")
     private val CLICK_MODE_KEY_CODE = intPreferencesKey("click_mode_key_code")
@@ -68,9 +67,6 @@ class AppPreferences(context: Context) {
 
     val jumpToLastKeyCode: Flow<Int?> =
         dataStore.data.map { prefs -> prefs[JUMP_TO_LAST_KEY_CODE]?.takeIf { it != NO_BINDING } }
-
-    val jumpToFabKeyCode: Flow<Int?> =
-        dataStore.data.map { prefs -> prefs[JUMP_TO_FAB_KEY_CODE]?.takeIf { it != NO_BINDING } }
 
     val quickJumpKeyCode: Flow<Int?> =
         dataStore.data.map { prefs -> prefs[QUICK_JUMP_KEY_CODE]?.takeIf { it != NO_BINDING } }
@@ -145,10 +141,6 @@ class AppPreferences(context: Context) {
 
     suspend fun setJumpToLastKeyCode(keyCode: Int?) {
         dataStore.edit { prefs -> prefs[JUMP_TO_LAST_KEY_CODE] = keyCode ?: NO_BINDING }
-    }
-
-    suspend fun setJumpToFabKeyCode(keyCode: Int?) {
-        dataStore.edit { prefs -> prefs[JUMP_TO_FAB_KEY_CODE] = keyCode ?: NO_BINDING }
     }
 
     suspend fun setQuickJumpKeyCode(keyCode: Int?) {
