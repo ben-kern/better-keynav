@@ -25,6 +25,7 @@ class AppPreferences(context: Context) {
     private val FOCUS_HIGHLIGHT_APP_FILTER_MODE = stringPreferencesKey("focus_highlight_app_filter_mode")
     private val FOCUS_HIGHLIGHT_APP_LIST = stringSetPreferencesKey("focus_highlight_app_list")
     private val DPAD_MODE_ENABLED = booleanPreferencesKey("dpad_mode_enabled")
+    private val SCROLL_TALL_FOCUS_ENABLED = booleanPreferencesKey("scroll_tall_focus_enabled")
     private val JUMP_TO_FIRST_KEY_CODE = intPreferencesKey("jump_to_first_key_code")
     private val JUMP_TO_LAST_KEY_CODE = intPreferencesKey("jump_to_last_key_code")
     private val QUICK_JUMP_KEY_CODE = intPreferencesKey("quick_jump_key_code")
@@ -63,6 +64,9 @@ class AppPreferences(context: Context) {
 
     val isDpadModeEnabled: Flow<Boolean> =
         dataStore.data.map { prefs -> prefs[DPAD_MODE_ENABLED] ?: true }
+
+    val isScrollTallFocusEnabled: Flow<Boolean> =
+        dataStore.data.map { prefs -> prefs[SCROLL_TALL_FOCUS_ENABLED] ?: true }
 
     val jumpToFirstKeyCode: Flow<Int?> =
         dataStore.data.map { prefs -> prefs[JUMP_TO_FIRST_KEY_CODE]?.takeIf { it != NO_BINDING } }
@@ -140,6 +144,10 @@ class AppPreferences(context: Context) {
 
     suspend fun setDpadModeEnabled(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[DPAD_MODE_ENABLED] = enabled }
+    }
+
+    suspend fun setScrollTallFocusEnabled(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[SCROLL_TALL_FOCUS_ENABLED] = enabled }
     }
 
     suspend fun setJumpToFirstKeyCode(keyCode: Int?) {

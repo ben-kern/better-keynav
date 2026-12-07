@@ -45,6 +45,7 @@ fun SettingsList(
     onNavigateToTouchLockAppFilter: () -> Unit,
     onFocusHighlightToggle: (Boolean) -> Unit,
     onNavigateToFocusHighlightAppFilter: () -> Unit,
+    onScrollTallFocusToggle: (Boolean) -> Unit,
     onDpadUpChange: (Int?) -> Unit,
     onDpadDownChange: (Int?) -> Unit,
     onDpadLeftChange: (Int?) -> Unit,
@@ -72,6 +73,23 @@ fun SettingsList(
             enabled = state.focusHighlightEnabled,
             onToggle = onFocusHighlightToggle,
             onNavigate = onNavigateToFocusHighlightAppFilter
+        )
+        HorizontalDivider()
+        ListItem(
+            headlineContent = { Text("Scroll through tall items") },
+            supportingContent = {
+                Text(
+                    "When the focused item runs off the screen, D-pad up/down scrolls to show " +
+                        "the rest of it before moving on"
+                )
+            },
+            trailingContent = {
+                Switch(
+                    checked = state.scrollTallFocusEnabled,
+                    onCheckedChange = onScrollTallFocusToggle,
+                    modifier = Modifier.dpadFocusHighlight()
+                )
+            }
         )
         HorizontalDivider()
         Text(
@@ -234,6 +252,7 @@ private fun SettingsListPreviewDisabled() {
             onNavigateToTouchLockAppFilter = {},
             onFocusHighlightToggle = {},
             onNavigateToFocusHighlightAppFilter = {},
+            onScrollTallFocusToggle = {},
             onDpadUpChange = {},
             onDpadDownChange = {},
             onDpadLeftChange = {},
@@ -274,6 +293,7 @@ private fun SettingsListPreviewWithBindings() {
             onNavigateToTouchLockAppFilter = {},
             onFocusHighlightToggle = {},
             onNavigateToFocusHighlightAppFilter = {},
+            onScrollTallFocusToggle = {},
             onDpadUpChange = {},
             onDpadDownChange = {},
             onDpadLeftChange = {},
@@ -303,6 +323,7 @@ private fun SettingsListPreviewShizukuNeedsPermission() {
             onNavigateToTouchLockAppFilter = {},
             onFocusHighlightToggle = {},
             onNavigateToFocusHighlightAppFilter = {},
+            onScrollTallFocusToggle = {},
             onDpadUpChange = {},
             onDpadDownChange = {},
             onDpadLeftChange = {},

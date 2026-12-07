@@ -10,6 +10,7 @@ data class SettingsState(
     val focusHighlightAppFilterMode: AppFilterMode = AppFilterMode.ALL_EXCEPT_SELECTED,
     val focusHighlightAppList: Set<String> = emptySet(),
     val dpadModeEnabled: Boolean = true,
+    val scrollTallFocusEnabled: Boolean = true,
     val jumpToFirst: Int? = null,
     val jumpToLast: Int? = null,
     val quickJump: Int? = null,
