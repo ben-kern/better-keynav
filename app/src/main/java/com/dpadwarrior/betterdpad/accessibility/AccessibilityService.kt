@@ -35,7 +35,6 @@ import com.dpadwarrior.betterdpad.accessibility.scroll.VerticalDirection
 import com.dpadwarrior.betterdpad.accessibility.scroll.accessibilityActionId
 import com.dpadwarrior.betterdpad.accessibility.scroll.toScrollNode
 import com.dpadwarrior.betterdpad.shizuku.ShizukuKeyInjector
-import com.dpadwarrior.betterdpad.shizuku.ShizukuState
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
@@ -418,11 +417,10 @@ class BetterDpadAccessibilityService : AccessibilityService() {
         val consumed = handleKeyEvent(down)
         handleKeyEvent(up)
         if (consumed) return
-        if (shizukuKeyInjector.state.value == ShizukuState.READY) {
-            Log.d("BetterDpad", "Touch lock key short press forwarded to app: ${down.keyCode}")
-            shizukuKeyInjector.sendKeyEvent(down.keyCode)
+        if (shizukuKeyInjector.sendKeyEvent(down.keyCode)) {
+            if (BuildConfig.DEBUG) Log.d("BetterDpad", "Touch lock key short press forwarded to app: ${down.keyCode}")
         } else {
-            Log.d("BetterDpad", "Touch lock key short press dropped (Shizuku not ready)")
+            Log.d("BetterDpad", "Touch lock key short press dropped (Shizuku ${shizukuKeyInjector.state.value})")
         }
     }
 
@@ -654,23 +652,29 @@ class BetterDpadAccessibilityService : AccessibilityService() {
             // fall back to an in-field cursor move only when there's more text to traverse.
             // Next, an up/down press on an element cut off by the screen edge scrolls more of it
             // into view instead of jumping past it.
-            if (dpadModeEnabled.get() && event.action == KeyEvent.ACTION_DOWN) {
+            // Outside Input Mode (which returned above) a remapped key never does its original
+            // job - not even when the Shizuku key service isn't connected (yet): a stray letter
+            // typed into the app is worse than a press that does nothing, and Settings shows the
+            // connection state. Its UP is swallowed too, so the app never sees half a press.
+            if (dpadModeEnabled.get()) {
                 val dpadKeyEvent = dpadKeyEventFor(event.keyCode)
                 if (dpadKeyEvent != null) {
-                    if (tryExitInputAtBoundary(rootNode, dpadKeyEvent)) {
-                        rootNode.recycle()
-                        return true
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        if (tryExitInputAtBoundary(rootNode, dpadKeyEvent)) {
+                            rootNode.recycle()
+                            return true
+                        }
+                        if (tryScrollWithinFocused(rootNode, dpadKeyEvent)) {
+                            scrollKeyUpToSwallow = event.keyCode
+                            rootNode.recycle()
+                            return true
+                        }
+                        if (!shizukuKeyInjector.sendKeyEvent(dpadKeyEvent)) {
+                            Log.d("BetterDpad", "Remapped key dropped: Shizuku ${shizukuKeyInjector.state.value}")
+                        }
                     }
-                    if (tryScrollWithinFocused(rootNode, dpadKeyEvent)) {
-                        scrollKeyUpToSwallow = event.keyCode
-                        rootNode.recycle()
-                        return true
-                    }
-                    if (shizukuKeyInjector.state.value == ShizukuState.READY) {
-                        shizukuKeyInjector.sendKeyEvent(dpadKeyEvent)
-                        rootNode.recycle()
-                        return true
-                    }
+                    rootNode.recycle()
+                    return true
                 }
             }
 
@@ -1170,6 +1174,9 @@ class BetterDpadAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        // Connect to Shizuku now, not on the first remapped key press: starting the key service
+        // takes ~0.5s, and a press that arrives before it's up has nowhere to go.
+        shizukuKeyInjector
         val prefs = (application as BetterDpad).preferences
         serviceScope.launch { prefs.isAppEnabled.collect { enabled ->
             appEnabled.set(enabled)

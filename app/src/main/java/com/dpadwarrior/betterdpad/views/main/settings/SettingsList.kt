@@ -164,7 +164,21 @@ fun SettingsList(
             }
         )
         HorizontalDivider()
-        if (state.shizukuState == ShizukuState.READY) {
+        if (state.shizukuState == ShizukuState.CONNECTING) {
+            // Normally only visible for a moment. If it sticks, the key service isn't starting
+            // and remapped keys do nothing - say so instead of leaving the user guessing.
+            ListItem(
+                headlineContent = { Text("Starting Shizuku key service…") },
+                supportingContent = {
+                    Text(
+                        "Remapped keys won't do anything until it's running. If this doesn't go " +
+                            "away, check your Shizuku version (13.6.0 is known to break this - see the README)."
+                    )
+                }
+            )
+            HorizontalDivider()
+        }
+        if (state.shizukuState == ShizukuState.READY || state.shizukuState == ShizukuState.CONNECTING) {
             KeyBindingListItem(
                 label = "Map key to D-pad Up",
                 keyCode = state.dpadUp,
