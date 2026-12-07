@@ -65,3 +65,8 @@ To enable D-Pad remapping, BetterKeyNav uses [Shizuku](https://github.com/RikkaA
 > fails to start BetterKeyNav's key service. The symptom is that **remapped keys silently do nothing**, with no
 > error. If that happens, check your Shizuku version first. The Play Store version can auto-update you back
 > to 13.6.0, so either install from GitHub or turn off auto-update for Shizuku.
+
+## License
+
+[MIT](LICENSE). You're free to use, modify and share it, including in closed-source projects, as long as
+you keep the copyright and license notice.
