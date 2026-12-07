@@ -8,8 +8,7 @@ Utility tool that provides key bindings and other helpful interceptions to make 
 > **Beta:** this is a public beta. Expect some rough edges and potential instabilities, and expect settings to change between releases.
 
 ## Motivation
-> *We are all born with the ultimate pointing device—our fingers—and*
-> *iPhone uses them to create the most...*
+> *We are all born with the ultimate pointing device—our fingers*
 > *- Steve Jobs*
 
 With the recent anti-doom scrolling revolution and the rising amount of Android keypad phones coming out, I truly believe DPad navigation is one of the most helpful ways to break away from the habit of mindless scrolling, because as Steve Jobs implied, scrolling with our fingers is just too easy. Unfortunately, the reality is that most apps are not created with DPad users in mind. 
@@ -42,21 +41,17 @@ It should run on Android 8.1 and newer, but other devices are less tested, and t
 
 ## Install
 
-1. Download the latest APK from [GitHub Releases](../../releases) and sideload it (or build it from source
-   if you don't trust it). BetterKeyNav is not on Google Play.
+1. Download the latest APK from [GitHub Releases](../../releases) and sideload it (or build it from source).
 2. Open the app and pick a hint style when it asks.
 3. Tap the banner to open Accessibility settings, and turn on the BetterKeyNav service.
-4. Back in the app, bind keys to whichever features you want.
 
 ## Shizuku (only needed for D-pad remapping)
 
-To enable D-Pad remapping, BetterKeyNav uses [Shizuku](https://github.com/RikkaApps/Shizuku). **You only need Shizuku for D-pad remapping.** Every other feature works without it.
+To enable D-Pad remapping, BetterKeyNav uses **Shizuku** - specifically v13.5.4, installed from [Shizuku's GitHub releases](https://github.com/RikkaApps/Shizuku/releases/tag/v13.5.4). **You only need Shizuku for D-pad remapping.** Every other feature works without it.
 
-**Use Shizuku 13.5.4**, installed from [Shizuku's GitHub releases](https://github.com/RikkaApps/Shizuku/releases/tag/v13.5.4).
-
-> ⚠️ **Shizuku 13.6.0 is known to break D-pad remapping on Android 16** (confirmed on the Titan 2): Shizuku
-> fails to start BetterKeyNav's key service. The symptom is that **remapped keys silently do nothing**, with no
-> error. If that happens, check your Shizuku version first. The Play Store version can auto-update you back
+> ⚠️ **Shizuku 13.6.0 is known to break D-pad remapping** (confirmed on the Titan Pocket + Titan 2 Elite): Shizuku
+> fails to start BetterKeyNav's key service. If you find that **remapped keys silently do nothing** without any
+> error, check your Shizuku version first. The Play Store version can auto-update you back
 > to 13.6.0, so either install from GitHub or turn off auto-update for Shizuku.
 
 ## License
