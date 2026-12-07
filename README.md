@@ -94,3 +94,8 @@ Without root, Shizuku stops when the phone reboots, so you'll need to start it a
 
 This is purely a personal project I work on in my spare time. I'm not looking to add support for specific apps
 on request — feel free to fork away!
+
+## License
+
+[GPL-3.0](LICENSE). You're free to use, modify and share it; if you distribute a modified version, it has to
+stay open source under the same license.
