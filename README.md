@@ -59,7 +59,7 @@ can change how focus behaves.
 
 ### Verifying the APK
 
-Release APKs from 0.3.0-alpha on are signed with this certificate (SHA-256):
+Release APKs from 0.3.0-beta on are signed with this certificate (SHA-256):
 
 ```
 00:E2:51:7D:7D:B6:DD:6B:C7:A0:A4:90:4B:FA:EE:6F:74:2B:68:CE:7B:2C:73:AD:70:08:8B:32:0C:95:56:E8
