@@ -18,6 +18,7 @@ end-to-end on the real device plugged in over adb before calling it done (don't 
 unit tests and `adb shell input keyevent` gives false negatives (it never reaches
 `onKeyEvent()`'s accessibility filter pipeline).
 
-See [`docs/testing/accessibility-key-verification.md`](docs/testing/accessibility-key-verification.md)
-for the reliable verification technique (`adb shell sendevent` against the real keyboard device
-node) and its pitfalls.
+On the Titan 2 (no root; SELinux blocks `adb shell sendevent`), that means asking the user to press
+the physical keys while you capture `adb logcat`. See
+[`docs/testing/accessibility-key-verification.md`](docs/testing/accessibility-key-verification.md)
+for that workflow, the `sendevent` technique for rooted devices, and the pitfalls.
