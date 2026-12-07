@@ -1,6 +1,6 @@
 # Verifying AccessibilityService key interception
 
-How to verify `BetterDpadAccessibilityService`'s key-interception behavior (Quick Jump/hint
+How to verify `BetterKeyNavAccessibilityService`'s key-interception behavior (Quick Jump/hint
 mode, Back-cancel, toggle bindings, overlay positioning) end-to-end on a real device or emulator,
 and the pitfalls that make naive adb testing silently give false negatives.
 
@@ -11,7 +11,7 @@ Re-run this whenever you change `AccessibilityService.onKeyEvent`, `QuickJumpOve
 
 Confirmed independently on a physical Titan 2 (Android 16) and an emulator (`titan_pocket`,
 Android 11): shell-injected key events are delivered to the focused app's own
-`dispatchKeyEvent`/view key listeners just fine (e.g. they land correctly in BetterDpad's own
+`dispatchKeyEvent`/view key listeners just fine (e.g. they land correctly in BetterKeyNav's own
 in-app "Set key binding" capture dialog), but they never trigger the accessibility key-filter
 pipeline (`flagRequestFilterKeyEvents`) - `onKeyEvent` logs never appear and nothing in Quick
 Jump, Back-cancel, etc. fires. This appears intentional (same rationale as not letting `adb shell
@@ -49,7 +49,7 @@ This simulates a genuine hardware key press (same kernel evdev path as a physica
    RIGHT=106, UP=103, DOWN=108; `KEY_ENTER` = 28.
 
 4. Tail logs while sending: `adb logcat -c` then, after the press, `adb logcat -d -s
-   BetterDpad:D`. Relevant log lines: `Input event received`, `Quick Jump entered with N
+   BetterKeyNav:D`. Relevant log lines: `Input event received`, `Quick Jump entered with N
    targets`, `Quick Jump cancelled via back`, `Quick Jump hint N ... -> ...`.
 
 5. `adb shell screencap -p /sdcard/x.png && adb pull /sdcard/x.png <local path>` to visually
@@ -60,7 +60,7 @@ This simulates a genuine hardware key press (same kernel evdev path as a physica
 ## Fallback when `sendevent`/root isn't available
 
 Have someone physically press the key(s) on the real device while `adb logcat -v time
-BetterDpad:D *:S > <scratch file>` runs in the background. Tell them exactly what to press and
+BetterKeyNav:D *:S > <scratch file>` runs in the background. Tell them exactly what to press and
 in what order (e.g. "press your Quick Jump toggle key once, wait a beat, then press Back once" -
 nothing else, to keep the log sample clean), then read the file back once confirmed. Don't mix
 in unrelated navigation (home press, recents, enter) in the same sample - it makes the log hard
@@ -71,7 +71,7 @@ to attribute.
 Bindings live in Jetpack DataStore preferences at
 `files/datastore/app_prefs.preferences_pb` inside the app's data dir. Read with:
 ```
-adb shell run-as com.dpadwarrior.betterdpad cat files/datastore/app_prefs.preferences_pb
+adb shell run-as com.dpadwarrior.betterkeynav cat files/datastore/app_prefs.preferences_pb
 ```
 It's a small protobuf; `*_key_code` fields are varint-encoded Android KeyEvent codes (a single
 byte after the `0x18` tag for values <128). Decode in Python if needed rather than guessing from

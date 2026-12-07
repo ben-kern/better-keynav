@@ -1,8 +1,8 @@
 <resources>
-    <string name="app_name">BetterDpad</string>
+    <string name="app_name">BetterKeyNav</string>
 
     <!-- Shown in Android's Accessibility settings, where the user decides whether to grant the
          service. Must explain what it can see and do, in plain words. -->
     <string name="accessibility_service_summary">Better D-pad and keyboard navigation: jump shortcuts, Quick Jump hints, D-pad remapping</string>
-    <string name="accessibility_service_description">BetterDpad makes phones with a D-pad or hardware keyboard easier to use without the touchscreen.\n\nTo do this it needs to:\n• Read your key presses, to react to the shortcuts you set up in BetterDpad (jump to first/last item, Quick Jump, Click mode, touch lock, notification keys, D-pad remapping). Keys you haven\'t bound pass straight through.\n• See what\'s on screen, to find the items you can focus or tap and to draw Quick Jump labels and the focus highlight over them.\n• Focus, tap and scroll items on screen when you ask it to.\n\nEverything happens on your phone. BetterDpad has no internet permission, so nothing it sees or reads can leave the device.</string>
+    <string name="accessibility_service_description">BetterKeyNav makes phones with a D-pad or hardware keyboard easier to use without the touchscreen.\n\nTo do this it needs to:\n• Read your key presses, to react to the shortcuts you set up in BetterKeyNav (jump to first/last item, Quick Jump, Click mode, touch lock, notification keys, D-pad remapping). Keys you haven\'t bound pass straight through.\n• See what\'s on screen, to find the items you can focus or tap and to draw Quick Jump labels and the focus highlight over them.\n• Focus, tap and scroll items on screen when you ask it to.\n\nEverything happens on your phone. BetterKeyNav has no internet permission, so nothing it sees or reads can leave the device.</string>
 </resources>

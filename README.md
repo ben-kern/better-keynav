@@ -1,4 +1,4 @@
-# Better Dpad
+# BetterKeyNav
 
 A hobby project I made because navigating Android with a D-pad or a hardware keyboard kinda sucks.
 
@@ -6,7 +6,7 @@ A hobby project I made because navigating Android with a D-pad or a hardware key
 
 ## What it does
 
-Better Dpad runs as an Accessibility Service and adds key bindings that make keyboard/D-pad navigation less
+BetterKeyNav runs as an Accessibility Service and adds key bindings that make keyboard/D-pad navigation less
 annoying. Everything is opt-in: bind a key to a feature in the app and it starts working.
 
 - **Jump to first / last element**: skip straight to the first or last focusable thing on screen instead of
@@ -36,7 +36,7 @@ annoying. Everything is opt-in: bind a key to a feature in the app and it starts
 - **D-pad remapping** *(needs Shizuku, see below)*: turn ordinary keys into D-pad Up/Down/Left/Right/Select,
   for keyboard phones that don't have a real D-pad.
 
-While you're typing in a text field, Better Dpad gets out of the way so keys type normally. Press
+While you're typing in a text field, BetterKeyNav gets out of the way so keys type normally. Press
 Select/Enter on a field to start typing in it, and press Back (or move off the field) to go back to
 navigating.
 
@@ -52,14 +52,14 @@ can change how focus behaves.
 ## Install
 
 1. Download the latest APK from [GitHub Releases](../../releases) and sideload it (or build it from source
-   if you don't trust it). Better Dpad is not on Google Play.
+   if you don't trust it). BetterKeyNav is not on Google Play.
 2. Open the app and pick a hint style when it asks.
-3. Tap the banner to open Accessibility settings, and turn on the Better Dpad service.
+3. Tap the banner to open Accessibility settings, and turn on the BetterKeyNav service.
 4. Back in the app, bind keys to whichever features you want.
 
 ## Shizuku (only needed for D-pad remapping)
 
-Android doesn't let an accessibility service send D-pad key presses to other apps. To do that, Better Dpad
+Android doesn't let an accessibility service send D-pad key presses to other apps. To do that, BetterKeyNav
 uses [Shizuku](https://github.com/RikkaApps/Shizuku). **You only need Shizuku for D-pad remapping.** Every
 other feature works without it.
 
@@ -67,7 +67,7 @@ other feature works without it.
 [Shizuku's GitHub releases](https://github.com/RikkaApps/Shizuku/releases/tag/v13.5.4).
 
 > ⚠️ **Shizuku 13.6.0 is known to break D-pad remapping on Android 16** (confirmed on the Titan 2): Shizuku
-> fails to start Better Dpad's key service. The symptom is that **remapped keys silently do nothing**, with no
+> fails to start BetterKeyNav's key service. The symptom is that **remapped keys silently do nothing**, with no
 > error. If that happens, check your Shizuku version first. The Play Store version can auto-update you back
 > to 13.6.0, so either install from GitHub or turn off auto-update for Shizuku.
 
@@ -77,7 +77,7 @@ Setup:
    - **Wireless debugging** (Android 11+): follow the pairing steps in the Shizuku app, or
    - **USB/adb** from a computer:
      `adb shell sh /storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh`
-2. In Better Dpad, under D-pad remapping, tap **Grant** and allow Better Dpad in the Shizuku prompt.
+2. In BetterKeyNav, under D-pad remapping, tap **Grant** and allow BetterKeyNav in the Shizuku prompt.
 3. Bind your D-pad keys and turn on **Enable D-pad remapping**.
 
 Without root, Shizuku stops when the phone reboots, so you'll need to start it again after every reboot.

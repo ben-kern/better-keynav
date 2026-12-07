@@ -19,6 +19,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "BetterDpad"
+rootProject.name = "BetterKeyNav"
 include(":app")
  

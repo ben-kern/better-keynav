@@ -20,7 +20,7 @@ val hasReleaseSigning = listOf(
 ).all { !it.isNullOrBlank() }
 
 android {
-    namespace = "com.dpadwarrior.betterdpad"
+    namespace = "com.dpadwarrior.betterkeynav"
     compileSdk {
         version = release(36)
     }
@@ -37,7 +37,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.dpadwarrior.betterdpad"
+        applicationId = "com.dpadwarrior.betterkeynav"
         minSdk = 27
         targetSdk = 36
         versionCode = computedVersionCode
