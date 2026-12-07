@@ -1,8 +1,8 @@
+# BetterKeyNav
+
 <p align="center">
   <img src="docs/images/logo.svg" alt="BetterKeyNav logo" width="128" height="128">
 </p>
-
-# BetterKeyNav
 
 Utility tool that provides key bindings and other helpful interceptions to make pure keypad navigation in Android apps more feasible in today's touchscreen-driven world.
 > **Beta:** this is a public beta. Expect some rough edges and potential instabilities, and expect settings to change between releases.
