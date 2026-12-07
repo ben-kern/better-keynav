@@ -1,11 +1,11 @@
-# Agent instructions for better-dpad
+# Agent instructions for BetterKeyNav
 
 Guidance for any coding agent (Claude Code, Codex, Cursor, Gemini, etc.) working in this repo.
 
 ## Project
 
 Android app (minSdk=27, targetSdk=36). Jetpack Compose UI. Core logic lives in an
-`AccessibilityService` (`app/src/main/java/com/dpadwarrior/betterdpad/accessibility/AccessibilityService.kt`)
+`AccessibilityService` (`app/src/main/java/com/dpadwarrior/betterkeynav/accessibility/AccessibilityService.kt`)
 that intercepts hardware key events for d-pad navigation, Quick Jump/hint mode, and click
 injection, plus overlay windows (`QuickJumpOverlay.kt`, `FocusHighlightOverlay.kt`) drawn via
 `TYPE_ACCESSIBILITY_OVERLAY`.
@@ -14,10 +14,11 @@ injection, plus overlay windows (`QuickJumpOverlay.kt`, `FocusHighlightOverlay.k
 
 Whenever you change `AccessibilityService.onKeyEvent`, `QuickJumpOverlay`,
 `FocusHighlightOverlay`, or anything else that intercepts hardware key events, verify it
-end-to-end on a real device or emulator before calling it done — these bugs don't show up in
+end-to-end on the real device plugged in over adb before calling it done (don't use an emulator) — these bugs don't show up in
 unit tests and `adb shell input keyevent` gives false negatives (it never reaches
 `onKeyEvent()`'s accessibility filter pipeline).
 
-See [`docs/testing/accessibility-key-verification.md`](docs/testing/accessibility-key-verification.md)
-for the reliable verification technique (`adb shell sendevent` against the real keyboard device
-node) and its pitfalls.
+On the Titan 2 (no root; SELinux blocks `adb shell sendevent`), that means asking the user to press
+the physical keys while you capture `adb logcat`. See
+[`docs/testing/accessibility-key-verification.md`](docs/testing/accessibility-key-verification.md)
+for that workflow, the `sendevent` technique for rooted devices, and the pitfalls.
