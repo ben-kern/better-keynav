@@ -7,6 +7,14 @@
 Utility tool that provides key bindings and other helpful interceptions to make pure keypad navigation in Android apps more feasible in today's touchscreen-driven world.
 > **Beta:** this is a public beta. Expect some rough edges and potential instabilities, and expect settings to change between releases.
 
+> [!IMPORTANT]
+> For devices from Android 13 onwards, there's an extra step required for sideloaded apps to enable Accessibility access, which powers all the features this tool offers.
+> 
+> Go to Settings > Apps > BetterKeyNav > Three-dot menu on the top right and select **Allow restricted settings**. Otherwise, you would **not be able to enable it from the Accessibility menu**.
+> 
+> BetterKeyNav does not persist any information that is on the screen and stays **strictly local**, and only uses Accessibility service to enable the interceptions.
+
+
 ## Motivation
 > *We are all born with the ultimate pointing device—our fingers*
 > *- Steve Jobs*
@@ -16,7 +24,7 @@ With the recent anti-doom scrolling revolution and the rising amount of Android 
 I hope with BetterKeyNav, we can start pushing for keypad navigation to be prioritized just as much as the touchscreen experience.
 
 ## Features
-BetterKeyNav runs as an Accessibility Service to enable the following navigation features - offline-only and with absolutely no analytics being sent:
+BetterKeyNav runs as an Accessibility Service to enable the following navigation features:
 
 - 🏃 **Quick jump to elements**: press your Quick Jump key and every focusable element on screen gets a small
   hint label. Press on the corresponding hint key to jump straight to that element. Can also assign a modifier key to hold to click on the element right away.
