@@ -17,7 +17,7 @@ With the recent anti-doom scrolling revolution and the rising amount of Android 
 I hope with BetterKeyNav, we can start pushing for keypad navigation to be prioritized just as much as the touchscreen experience.
 
 ## Features
-BetterKeyNav runs as an Accessibility Service to enable the following navigation features:
+BetterKeyNav runs as an Accessibility Service to enable the following navigation features - offline-only and with absolutely no analytics being sent:
 
 - 🏃 **Quick jump to elements**: press your Quick Jump key and every focusable element on screen gets a small
   hint label. Press on the corresponding hint key to jump straight to that element. Can also assign a modifier key to hold to click on the element right away.
