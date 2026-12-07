@@ -5,28 +5,39 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    # release-please acts with the BetterKeyNav Release GitHub App's token, not GITHUB_TOKEN,
+    # so its release PRs trigger check.yml. The token is short-lived and nothing expires to renew.
+    permissions: {}
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
       version: ${{ steps.release.outputs.version }}
     steps:
+      - uses: actions/create-github-app-token@v3
+        id: app-token
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
       - uses: googleapis/release-please-action@v5
         id: release
         with:
-          token: ${{ secrets.GH_RELEASE_PLEASE_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
 
   build-apk:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-latest
+    # GITHUB_TOKEN is enough to attach the APK to the release release-please already created.
+    permissions:
+      contents: write
     env:
-      APK_NAME: BetterDpad-${{ needs.release-please.outputs.version }}.apk
+      APK_NAME: BetterKeyNav-${{ needs.release-please.outputs.version }}.apk
     steps:
       - uses: actions/checkout@v7
         with:
