@@ -1,22 +1,22 @@
 # Verifying AccessibilityService key interception
 
 How to verify `BetterKeyNavAccessibilityService`'s key-interception behavior (Quick Jump/hint
-mode, Back-cancel, toggle bindings, overlay positioning) end-to-end on a real device or emulator,
-and the pitfalls that make naive adb testing silently give false negatives.
+mode, Back-cancel, toggle bindings, overlay positioning) end-to-end on the real device plugged in
+over adb (not an emulator), and the pitfalls that make naive adb testing silently give false
+negatives.
 
 Re-run this whenever you change `AccessibilityService.onKeyEvent`, `QuickJumpOverlay`,
 `FocusHighlightOverlay`, or anything else that intercepts hardware key events.
 
 ## The pitfall: `adb shell input keyevent` doesn't reach `onKeyEvent()`
 
-Confirmed independently on a physical Titan 2 (Android 16) and an emulator (`titan_pocket`,
-Android 11): shell-injected key events are delivered to the focused app's own
-`dispatchKeyEvent`/view key listeners just fine (e.g. they land correctly in BetterKeyNav's own
-in-app "Set key binding" capture dialog), but they never trigger the accessibility key-filter
-pipeline (`flagRequestFilterKeyEvents`) - `onKeyEvent` logs never appear and nothing in Quick
-Jump, Back-cancel, etc. fires. This appears intentional (same rationale as not letting `adb shell
-input` forge other security-filtered events) and is consistent across device classes, so don't
-re-litigate it per device - route around it instead.
+Confirmed on a physical Titan 2 (Android 16): shell-injected key events are delivered to the
+focused app's own `dispatchKeyEvent`/view key listeners just fine (e.g. they land correctly in
+BetterKeyNav's own in-app "Set key binding" capture dialog), but they never trigger the
+accessibility key-filter pipeline (`flagRequestFilterKeyEvents`) - `onKeyEvent` logs never
+appear and nothing in Quick Jump, Back-cancel, etc. fires. This appears intentional (same
+rationale as not letting `adb shell input` forge other security-filtered events) and is
+consistent across device classes, so don't re-litigate it per device - route around it instead.
 
 ## The reliable technique: `sendevent` against the real keyboard device node
 
@@ -27,13 +27,12 @@ This simulates a genuine hardware key press (same kernel evdev path as a physica
    ```
    adb shell getevent -pl | grep -E "^add device|name:"
    ```
-   Look for a keyboard-ish name (on physical hardware: something like "AT Translated Set 2
-   keyboard" or an OEM name; the `titan_pocket` emulator's is `qwerty2`, typically
-   `/dev/input/event13` - re-check per boot, device node numbers aren't stable).
+   Look for a keyboard-ish name (something like "AT Translated Set 2 keyboard" or an OEM name)
+   and note its `/dev/input/eventN` node - re-check per boot, device node numbers aren't stable.
 
-2. `sendevent` needs root. `adb root` first (works on `-no-window`/no-Play-Store emulator images
-   and most debug/rooted test hardware; if it fails on real hardware you may be stuck using
-   physical presses with a human's help instead - see fallback below).
+2. `sendevent` needs root: run `adb root` first. This only works on rooted or debug-build
+   hardware. On the Titan 2 (a user build with no root, and SELinux blocks `sendevent`), skip
+   straight to the physical-press fallback below - that's the normal path for this project.
 
 3. Send a full press (EV_KEY down, SYN, EV_KEY up, SYN) using **Linux** keycodes, not Android
    ones (e.g. `KEY_M` = 50, `KEY_BACK` = 158, not Android's 41/4):
