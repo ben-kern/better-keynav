@@ -2,7 +2,7 @@
 
 A hobby project I made because navigating Android with a D-pad or a hardware keyboard kinda sucks.
 
-> **Alpha:** this is an early public alpha. Expect rough edges, and expect settings to change between releases.
+> **Beta:** this is a public beta. Expect some rough edges, and expect settings to change between releases.
 
 ## What it does
 
@@ -97,12 +97,12 @@ Setup:
 
 Without root, Shizuku stops when the phone reboots, so you'll need to start it again after every reboot.
 
-## Known issues (alpha)
+## Known issues (beta)
 
 - Mostly tested on one device (Titan 2, Android 16). Other phones and OEM skins may behave differently.
 - D-pad remapping depends on Shizuku. See the 13.6.0 warning above.
 - Some apps have weird focus behavior that makes Quick Jump or first/last jump less useful in them.
-- Settings can change between alpha releases. For example, the old standalone Click mode key is now a
+- Settings can change between beta releases. For example, the old standalone Click mode key is now a
   modifier you hold during Quick Jump, so you'll need to bind it again.
 
 ## Disclaimer
