@@ -25,12 +25,10 @@ BetterKeyNav runs as an Accessibility Service to enable the following navigation
     asks you on first launch, and you can change it later in settings. Letters works best on a full QWERTY
     keyboard.
   - Use DPad left and right keys to flip through the pages of labels.
-- 🔦 **Focus highlight**: draws a clear border around whatever has D-pad focus. Some phones (e.g. Titan Pocket) hide the normal focus ring, which makes D-pad navigation pretty much guesswork. You can limit it to (or exclude) specific apps.
+- ✢ **D-pad remapping** *(needs Shizuku, see below)*: turn QWERTY keys into D-pad Up/Down/Left/Right/Select, for QWERTY phones like Titan series that don't have a real D-pad.
 - 🚫 **Touch lock**: long-press a key to block/unblock the touchscreen, turning your device closer to a traditional dumbphone.
-- ✢ **D-pad remapping** *(needs Shizuku, see below)*: turn QWERTY keys into D-pad Up/Down/Left/Right/Select,
-  for QWERTY phones like Titan series that don't have a real D-pad.
-- ⌨️ **Input mode**: While you're typing in a text field, BetterKeyNav gets out of the way so keys type normally.Press Select/Enter on a field to start typing in it, and press Back (or move off the field) to go back to navigating.
-- **Additional UI bindings**: Bind keys to pull down the notification shade or quick settings.
+- ⌨️ **Input mode**: While you're typing in a text field, BetterKeyNav gets out of the way so keys type normally. Press Select/Enter on a field to start typing in it, and press Back (or move off the field) to go back to navigating.
+- **And more!**: Key shortcuts for pulling down notification panel/quick settings, forced focus highlights (some phones like Titan Pocket hide the normal focus ring :( ), with more features coming soon!
 
 ## Devices
 
