@@ -57,6 +57,21 @@ can change how focus behaves.
 3. Tap the banner to open Accessibility settings, and turn on the BetterKeyNav service.
 4. Back in the app, bind keys to whichever features you want.
 
+### Verifying the APK
+
+Release APKs from 0.3.0-alpha on are signed with this certificate (SHA-256):
+
+```
+00:E2:51:7D:7D:B6:DD:6B:C7:A0:A4:90:4B:FA:EE:6F:74:2B:68:CE:7B:2C:73:AD:70:08:8B:32:0C:95:56:E8
+```
+
+Check a download with [AppVerifier](https://github.com/soupslurpr/AppVerifier), or on a computer with
+`apksigner verify --print-certs BetterKeyNav-<version>.apk`. If the fingerprint doesn't match, don't
+install it. After the first install, Android itself refuses any update that isn't signed with the same key.
+
+Earlier releases (0.1.0 and 0.2.0-alpha) were signed with a debug key, so uninstall those once before
+installing a signed release.
+
 ## Shizuku (only needed for D-pad remapping)
 
 Android doesn't let an accessibility service send D-pad key presses to other apps. To do that, BetterKeyNav
