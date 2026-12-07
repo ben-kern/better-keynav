@@ -112,5 +112,5 @@ on request — feel free to fork away!
 
 ## License
 
-[GPL-3.0](LICENSE). You're free to use, modify and share it; if you distribute a modified version, it has to
-stay open source under the same license.
+[MIT](LICENSE). You're free to use, modify and share it, including in closed-source projects, as long as
+you keep the copyright and license notice.
