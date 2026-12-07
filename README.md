@@ -1,3 +1,6 @@
+<p align="center">
+  <img src="docs/images/logo.svg" alt="BetterKeyNav logo" width="128" height="128">
+</p>
 
 # BetterKeyNav
 
