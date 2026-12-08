@@ -1,11 +1,11 @@
 [versions]
-agp = "9.0.0"
+agp = "9.1.1"
 kotlin = "2.1.0"
 coreKtx = "1.10.1"
 junit = "4.13.2"
 junitVersion = "1.1.5"
 espressoCore = "3.5.1"
-composeBom = "2024.12.01"
+composeBom = "2026.11.01"
 activityCompose = "1.10.0"
 datastorePreferences = "1.1.1"
 shizuku = "13.1.5"
