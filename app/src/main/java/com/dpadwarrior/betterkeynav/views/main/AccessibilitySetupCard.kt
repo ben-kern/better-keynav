@@ -35,8 +35,8 @@ import com.dpadwarrior.betterkeynav.views.dpadFocusHighlight
  * With [showRestrictedSettingsStep] (Android 13+) it becomes two numbered steps, since Android
  * can grey out the service toggle for apps installed from an APK file until "Allow restricted
  * settings" is chosen on the app's App info page. There's no public API to tell whether that
- * applies or has been done, so step 1 is worded as conditional; the whole card goes away once
- * the service is enabled.
+ * applies or has been done, so step 1 is always shown; the whole card goes away once the service
+ * is enabled.
  */
 @Composable
 fun AccessibilitySetupCard(
@@ -61,11 +61,9 @@ fun AccessibilitySetupCard(
             if (showRestrictedSettingsStep) {
                 SetupStep(
                     number = 1,
-                    text = "If the BetterKeyNav switch in Accessibility settings is greyed " +
-                        "out, Android is blocking it because the app was installed from an " +
-                        "APK file. On App info, open the three-dot menu at the top right and " +
-                        "choose Allow restricted settings. If that option isn't there yet, " +
-                        "try step 2 once, then come back.",
+                    label = "Required on Android 13+",
+                    text = "Open App info, tap the three-dot menu at the top right and choose " +
+                        "Allow restricted settings. Not there? Try step 2 once, then come back.",
                     buttonLabel = "Open App info",
                     onClick = onOpenAppInfoClick
                 )
@@ -107,7 +105,13 @@ private fun NoticeHeader() {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SetupStep(number: Int, text: String, buttonLabel: String, onClick: () -> Unit) {
+private fun SetupStep(
+    number: Int,
+    text: String,
+    buttonLabel: String,
+    onClick: () -> Unit,
+    label: String? = null
+) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
             modifier = Modifier
@@ -122,6 +126,13 @@ private fun SetupStep(number: Int, text: String, buttonLabel: String, onClick: (
             )
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (label != null) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.titleSmallEmphasized,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
             Text(text = text, style = MaterialTheme.typography.bodyMedium)
             StepButton(label = buttonLabel, onClick = onClick)
         }
