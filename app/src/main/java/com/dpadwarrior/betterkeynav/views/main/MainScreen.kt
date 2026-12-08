@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -29,7 +27,9 @@ import com.dpadwarrior.betterkeynav.views.main.settings.SettingsState
 @Composable
 fun MainScreen(
     serviceEnabled: Boolean,
+    showRestrictedSettingsStep: Boolean,
     onEnableClick: () -> Unit,
+    onOpenAppInfoClick: () -> Unit,
     settingsState: SettingsState,
     onAppEnabledToggle: (Boolean) -> Unit,
     onJumpToFirstChange: (Int?) -> Unit,
@@ -66,19 +66,11 @@ fun MainScreen(
             verticalArrangement = Arrangement.Top
         ) {
             if (!serviceEnabled) {
-                Card(
-                    onClick = onEnableClick,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer
-                    )
-                ) {
-                    Text(
-                        text = "Accessibility permission needed - click me to open settings",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                    )
-                }
+                AccessibilitySetupCard(
+                    showRestrictedSettingsStep = showRestrictedSettingsStep,
+                    onOpenAppInfoClick = onOpenAppInfoClick,
+                    onOpenAccessibilitySettingsClick = onEnableClick
+                )
                 Spacer(modifier = Modifier.height(24.dp))
             }
 
@@ -115,7 +107,9 @@ fun MainScreenPreview() {
     BetterKeyNavTheme {
         MainScreen(
             serviceEnabled = false,
+            showRestrictedSettingsStep = false,
             onEnableClick = {},
+            onOpenAppInfoClick = {},
             settingsState = SettingsState(),
             onAppEnabledToggle = {},
             onJumpToFirstChange = {},

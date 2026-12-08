@@ -2,6 +2,10 @@ package com.dpadwarrior.betterkeynav.views.main
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.TextUtils
@@ -39,6 +43,7 @@ class MainView : ComponentActivity() {
                 var serviceEnabled by remember { mutableStateOf(false) }
                 var screen by remember { mutableStateOf(Screen.MAIN) }
                 val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
+                val showRestrictedSettingsStep = remember { isRestrictedSettingsLikely(context) }
 
                 BackHandler(enabled = screen != Screen.MAIN) { screen = Screen.MAIN }
 
@@ -63,7 +68,16 @@ class MainView : ComponentActivity() {
                 when (screen) {
                     Screen.MAIN -> MainScreen(
                         serviceEnabled = serviceEnabled,
+                        showRestrictedSettingsStep = showRestrictedSettingsStep,
                         onEnableClick = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                        onOpenAppInfoClick = {
+                            startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", packageName, null)
+                                )
+                            )
+                        },
                         settingsState = settingsState,
                         onAppEnabledToggle = settingsViewModel::setAppEnabled,
                         onJumpToFirstChange = settingsViewModel::setJumpToFirst,
@@ -111,6 +125,32 @@ class MainView : ComponentActivity() {
             }
         }
     }
+}
+
+// Installers whose installs aren't hit by Android 13+'s restricted settings.
+private val STORE_INSTALLERS = setOf(
+    "com.android.vending", // Google Play
+    "org.fdroid.fdroid",
+    "com.aurora.store",
+    "com.amazon.venezia",
+    "com.sec.android.app.samsungapps",
+    "com.huawei.appmarket"
+)
+
+/**
+ * Whether Android 13+ is likely greying out the accessibility toggle because the app was
+ * sideloaded rather than installed from an app store. A missing or unknown installer counts as
+ * sideloaded.
+ */
+private fun isRestrictedSettingsLikely(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+    val source = try {
+        context.packageManager.getInstallSourceInfo(context.packageName)
+    } catch (_: PackageManager.NameNotFoundException) {
+        return true
+    }
+    if (source.packageSource == PackageInstaller.PACKAGE_SOURCE_STORE) return false
+    return source.installingPackageName !in STORE_INSTALLERS
 }
 
 private fun isAccessibilityServiceEnabled(context: Context): Boolean {
