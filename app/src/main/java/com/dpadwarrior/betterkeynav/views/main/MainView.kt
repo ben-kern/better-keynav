@@ -127,21 +127,18 @@ class MainView : ComponentActivity() {
     }
 }
 
-// Installers whose installs aren't hit by Android 13+'s restricted settings.
-private val STORE_INSTALLERS = setOf(
-    "com.android.vending", // Google Play
+// F-Droid and its derivative clients - the only store the app ships through. Their installs
+// aren't hit by Android 13+'s restricted settings.
+private val FDROID_INSTALLERS = setOf(
     "org.fdroid.fdroid",
-    "com.looker.droidify", // Droid-ify, an F-Droid client
-    "com.machiav3lli.fdroid", // Neo Store, an F-Droid client
-    "com.aurora.store",
-    "com.amazon.venezia",
-    "com.sec.android.app.samsungapps",
-    "com.huawei.appmarket"
+    "org.fdroid.basic", // F-Droid Basic
+    "com.looker.droidify", // Droid-ify
+    "com.machiav3lli.fdroid" // Neo Store
 )
 
 /**
  * Whether Android 13+ is likely greying out the accessibility toggle because the app was
- * sideloaded rather than installed from an app store. A missing or unknown installer counts as
+ * sideloaded rather than installed from F-Droid. A missing or unknown installer counts as
  * sideloaded.
  */
 private fun isRestrictedSettingsLikely(context: Context): Boolean {
@@ -152,7 +149,7 @@ private fun isRestrictedSettingsLikely(context: Context): Boolean {
         return true
     }
     if (source.packageSource == PackageInstaller.PACKAGE_SOURCE_STORE) return false
-    return source.installingPackageName !in STORE_INSTALLERS
+    return source.installingPackageName !in FDROID_INSTALLERS
 }
 
 private fun isAccessibilityServiceEnabled(context: Context): Boolean {
