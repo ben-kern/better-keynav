@@ -1,24 +1,35 @@
 package com.dpadwarrior.betterkeynav.views.main
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.dpadwarrior.betterkeynav.R
 import com.dpadwarrior.betterkeynav.views.BetterKeyNavTheme
 import com.dpadwarrior.betterkeynav.views.dpadFocusHighlight
 
 /**
- * Shown while the accessibility service is off. Normally a single tappable card that opens
- * Accessibility settings.
+ * Shown while the accessibility service is off: a setup notice (not an error, so it uses the
+ * calm secondary container rather than error red) with a button to Accessibility settings.
  *
  * With [showRestrictedSettingsStep] (Android 13+, installed outside an app store) it becomes two
  * numbered steps, since Android greys out the service toggle for sideloaded apps until "Allow
@@ -33,58 +44,99 @@ fun AccessibilitySetupCard(
     onOpenAccessibilitySettingsClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = CardDefaults.cardColors(
-        containerColor = MaterialTheme.colorScheme.errorContainer
-    )
-
-    if (!showRestrictedSettingsStep) {
-        Card(
-            onClick = onOpenAccessibilitySettingsClick,
-            modifier = modifier.fillMaxWidth(),
-            colors = colors
-        ) {
-            Text(
-                text = "Accessibility permission needed - click me to open settings",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-            )
-        }
-        return
-    }
-
-    Card(modifier = modifier.fillMaxWidth(), colors = colors) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+        )
+    ) {
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                text = "Accessibility permission needed",
-                style = MaterialTheme.typography.titleSmall
-            )
-            SetupStep(
-                text = "1. Android blocks Accessibility access for apps installed outside an " +
-                    "app store. On App info, open the three-dot menu at the top right and " +
-                    "choose Allow restricted settings. If it's not there yet, try step 2 " +
-                    "once, then come back.",
-                buttonLabel = "Open App info",
-                onClick = onOpenAppInfoClick
-            )
-            SetupStep(
-                text = "2. Turn on BetterKeyNav in Accessibility settings.",
-                buttonLabel = "Open Accessibility settings",
-                onClick = onOpenAccessibilitySettingsClick
-            )
+            NoticeHeader()
+            if (showRestrictedSettingsStep) {
+                SetupStep(
+                    number = 1,
+                    text = "Android blocks Accessibility access for apps installed outside an " +
+                        "app store. On App info, open the three-dot menu at the top right and " +
+                        "choose Allow restricted settings. If it's not there yet, try step 2 " +
+                        "once, then come back.",
+                    buttonLabel = "Open App info",
+                    onClick = onOpenAppInfoClick
+                )
+                SetupStep(
+                    number = 2,
+                    text = "Turn on BetterKeyNav in Accessibility settings.",
+                    buttonLabel = "Open Accessibility settings",
+                    onClick = onOpenAccessibilitySettingsClick
+                )
+            } else {
+                Text(
+                    text = "Turn on BetterKeyNav in Accessibility settings to use its shortcuts.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                StepButton(label = "Open Accessibility settings", onClick = onOpenAccessibilitySettingsClick)
+            }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SetupStep(text: String, buttonLabel: String, onClick: () -> Unit) {
-    Column {
-        Text(text = text, style = MaterialTheme.typography.bodySmall)
-        TextButton(onClick = onClick, modifier = Modifier.dpadFocusHighlight()) {
-            Text(buttonLabel)
+private fun NoticeHeader() {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_info),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.secondary
+        )
+        Text(
+            text = "Accessibility access needed",
+            style = MaterialTheme.typography.titleMediumEmphasized
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SetupStep(number: Int, text: String, buttonLabel: String, onClick: () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .background(MaterialTheme.colorScheme.secondary, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = number.toString(),
+                style = MaterialTheme.typography.labelLargeEmphasized,
+                color = MaterialTheme.colorScheme.onSecondary
+            )
         }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(text = text, style = MaterialTheme.typography.bodyMedium)
+            StepButton(label = buttonLabel, onClick = onClick)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun StepButton(label: String, onClick: () -> Unit) {
+    // dpadFocusHighlight goes in the button's modifier so it sits before the button's own
+    // clickable (the focus target) and sees its focus state.
+    Button(
+        onClick = onClick,
+        shapes = ButtonDefaults.shapes(),
+        modifier = Modifier.dpadFocusHighlight()
+    ) {
+        Text(label)
     }
 }
 
