@@ -32,11 +32,11 @@ import com.dpadwarrior.betterkeynav.views.dpadFocusHighlight
  * settings. Nothing works until this is done, so it uses the primary container to stand out -
  * but it's a setup step, not an error, so not error red.
  *
- * With [showRestrictedSettingsStep] (Android 13+, installed outside an app store) it becomes two
- * numbered steps, since Android greys out the service toggle for sideloaded apps until "Allow
- * restricted settings" is chosen on the app's App info page. There's no public API to tell
- * whether that's been done, so step 1 is always shown; the whole card goes away once the service
- * is enabled.
+ * With [showRestrictedSettingsStep] (Android 13+) it becomes two numbered steps, since Android
+ * can grey out the service toggle for apps installed from an APK file until "Allow restricted
+ * settings" is chosen on the app's App info page. There's no public API to tell whether that
+ * applies or has been done, so step 1 is worded as conditional; the whole card goes away once
+ * the service is enabled.
  */
 @Composable
 fun AccessibilitySetupCard(
@@ -61,10 +61,11 @@ fun AccessibilitySetupCard(
             if (showRestrictedSettingsStep) {
                 SetupStep(
                     number = 1,
-                    text = "Android blocks Accessibility access for apps installed outside an " +
-                        "app store. On App info, open the three-dot menu at the top right and " +
-                        "choose Allow restricted settings. If it's not there yet, try step 2 " +
-                        "once, then come back.",
+                    text = "If the BetterKeyNav switch in Accessibility settings is greyed " +
+                        "out, Android is blocking it because the app was installed from an " +
+                        "APK file. On App info, open the three-dot menu at the top right and " +
+                        "choose Allow restricted settings. If that option isn't there yet, " +
+                        "try step 2 once, then come back.",
                     buttonLabel = "Open App info",
                     onClick = onOpenAppInfoClick
                 )

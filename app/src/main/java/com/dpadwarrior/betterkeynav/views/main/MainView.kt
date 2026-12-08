@@ -2,8 +2,6 @@ package com.dpadwarrior.betterkeynav.views.main
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageInstaller
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -43,7 +41,10 @@ class MainView : ComponentActivity() {
                 var serviceEnabled by remember { mutableStateOf(false) }
                 var screen by remember { mutableStateOf(Screen.MAIN) }
                 val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
-                val showRestrictedSettingsStep = remember { isRestrictedSettingsLikely(context) }
+                // Android 13+ can grey out the service toggle for apps installed from an APK file.
+                // Whether it did depends on how the installer worked, which we can't reliably
+                // tell, so every 13+ user sees the (conditionally worded) restricted settings step.
+                val showRestrictedSettingsStep = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
                 BackHandler(enabled = screen != Screen.MAIN) { screen = Screen.MAIN }
 
@@ -125,31 +126,6 @@ class MainView : ComponentActivity() {
             }
         }
     }
-}
-
-// F-Droid and its derivative clients - the only store the app ships through. Their installs
-// aren't hit by Android 13+'s restricted settings.
-private val FDROID_INSTALLERS = setOf(
-    "org.fdroid.fdroid",
-    "org.fdroid.basic", // F-Droid Basic
-    "com.looker.droidify", // Droid-ify
-    "com.machiav3lli.fdroid" // Neo Store
-)
-
-/**
- * Whether Android 13+ is likely greying out the accessibility toggle because the app was
- * sideloaded rather than installed from F-Droid. A missing or unknown installer counts as
- * sideloaded.
- */
-private fun isRestrictedSettingsLikely(context: Context): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
-    val source = try {
-        context.packageManager.getInstallSourceInfo(context.packageName)
-    } catch (_: PackageManager.NameNotFoundException) {
-        return true
-    }
-    if (source.packageSource == PackageInstaller.PACKAGE_SOURCE_STORE) return false
-    return source.installingPackageName !in FDROID_INSTALLERS
 }
 
 private fun isAccessibilityServiceEnabled(context: Context): Boolean {
