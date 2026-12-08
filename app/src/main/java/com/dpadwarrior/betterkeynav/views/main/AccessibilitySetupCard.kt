@@ -27,6 +27,8 @@ import com.dpadwarrior.betterkeynav.R
 import com.dpadwarrior.betterkeynav.views.BetterKeyNavTheme
 import com.dpadwarrior.betterkeynav.views.dpadFocusHighlight
 
+private const val ENABLE_SERVICE_TEXT = "Turn on BetterKeyNav in Accessibility settings."
+
 /**
  * Shown while the accessibility service is off: a setup notice with a button to Accessibility
  * settings. Nothing works until this is done, so it uses the primary container to stand out -
@@ -69,13 +71,13 @@ fun AccessibilitySetupCard(
                 )
                 SetupStep(
                     number = 2,
-                    text = "Turn on BetterKeyNav in Accessibility settings.",
+                    text = ENABLE_SERVICE_TEXT,
                     buttonLabel = "Open Accessibility settings",
                     onClick = onOpenAccessibilitySettingsClick
                 )
             } else {
                 Text(
-                    text = "Turn on BetterKeyNav in Accessibility settings to use its shortcuts.",
+                    text = ENABLE_SERVICE_TEXT,
                     style = MaterialTheme.typography.bodyMedium
                 )
                 StepButton(label = "Open Accessibility settings", onClick = onOpenAccessibilitySettingsClick)
