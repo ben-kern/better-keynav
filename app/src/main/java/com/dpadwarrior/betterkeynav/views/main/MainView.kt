@@ -131,6 +131,8 @@ class MainView : ComponentActivity() {
 private val STORE_INSTALLERS = setOf(
     "com.android.vending", // Google Play
     "org.fdroid.fdroid",
+    "com.looker.droidify", // Droid-ify, an F-Droid client
+    "com.machiav3lli.fdroid", // Neo Store, an F-Droid client
     "com.aurora.store",
     "com.amazon.venezia",
     "com.sec.android.app.samsungapps",

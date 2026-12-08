@@ -28,8 +28,9 @@ import com.dpadwarrior.betterkeynav.views.BetterKeyNavTheme
 import com.dpadwarrior.betterkeynav.views.dpadFocusHighlight
 
 /**
- * Shown while the accessibility service is off: a setup notice (not an error, so it uses the
- * calm secondary container rather than error red) with a button to Accessibility settings.
+ * Shown while the accessibility service is off: a setup notice with a button to Accessibility
+ * settings. Nothing works until this is done, so it uses the primary container to stand out -
+ * but it's a setup step, not an error, so not error red.
  *
  * With [showRestrictedSettingsStep] (Android 13+, installed outside an app store) it becomes two
  * numbered steps, since Android greys out the service toggle for sideloaded apps until "Allow
@@ -48,8 +49,8 @@ fun AccessibilitySetupCard(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
         )
     ) {
         Column(
@@ -94,7 +95,7 @@ private fun NoticeHeader() {
         Icon(
             painter = painterResource(R.drawable.ic_info),
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.secondary
+            tint = MaterialTheme.colorScheme.primary
         )
         Text(
             text = "Accessibility access needed",
@@ -110,13 +111,13 @@ private fun SetupStep(number: Int, text: String, buttonLabel: String, onClick: (
         Box(
             modifier = Modifier
                 .size(28.dp)
-                .background(MaterialTheme.colorScheme.secondary, CircleShape),
+                .background(MaterialTheme.colorScheme.primary, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = number.toString(),
                 style = MaterialTheme.typography.labelLargeEmphasized,
-                color = MaterialTheme.colorScheme.onSecondary
+                color = MaterialTheme.colorScheme.onPrimary
             )
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
