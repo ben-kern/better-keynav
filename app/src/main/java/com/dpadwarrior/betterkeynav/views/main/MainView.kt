@@ -61,9 +61,11 @@ class MainView : ComponentActivity() {
                 // Where focus should go next on the main screen; MainScreen moves it there and
                 // clears this. Set on resume and when coming back from a sub-screen.
                 var pendingFocus by remember { mutableStateOf<FocusStop?>(null) }
-                // Null until the first resume.
-                var wasServiceEnabled by remember { mutableStateOf<Boolean?>(null) }
+                var hasResumed by remember { mutableStateOf(false) }
+                // The setup button last used to leave for App info / Accessibility settings, and
+                // whether the user has left that way since the last resume.
                 var lastSetupStep by remember { mutableStateOf<FocusStop?>(null) }
+                var setupTripPending by remember { mutableStateOf(false) }
                 val mainScreenState = rememberSaveableStateHolder()
                 val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
                 // Android 13+ can grey out the service toggle for apps installed from an APK file.
@@ -82,15 +84,17 @@ class MainView : ComponentActivity() {
                         if (event == Lifecycle.Event.ON_RESUME) {
                             val enabled = isAccessibilityServiceEnabled(context)
                             serviceEnabled = enabled
-                            if (screen == Screen.MAIN) {
-                                nextFocusOnResume(
+                            // Only on first launch or back from a setup trip: any other resume
+                            // (e.g. the screen waking up) leaves focus where the user had it.
+                            if (screen == Screen.MAIN && (!hasResumed || setupTripPending)) {
+                                pendingFocus = nextFocusOnResume(
                                     serviceEnabled = enabled,
-                                    wasServiceEnabled = wasServiceEnabled,
                                     showRestrictedSettingsStep = showRestrictedSettingsStep,
                                     lastSetupStep = lastSetupStep
-                                )?.let { pendingFocus = it }
+                                )
                             }
-                            wasServiceEnabled = enabled
+                            hasResumed = true
+                            setupTripPending = false
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
@@ -109,10 +113,12 @@ class MainView : ComponentActivity() {
                         is SettingsAction.OpenAppFilter -> screen = action.feature.screen
                         SettingsAction.OpenAccessibilitySettings -> {
                             lastSetupStep = FocusStop.SETUP_ACCESSIBILITY
+                            setupTripPending = true
                             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                         }
                         SettingsAction.OpenAppInfo -> {
                             lastSetupStep = FocusStop.SETUP_APP_INFO
+                            setupTripPending = true
                             startActivity(
                                 Intent(
                                     Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -157,20 +163,19 @@ class MainView : ComponentActivity() {
 }
 
 /**
- * Where focus should go when the activity resumes on the main screen, or null to leave it alone.
+ * Where focus goes on first launch and on coming back from App info / Accessibility settings.
  * While the service is off that's the setup card's next useful button: on Android 13+, step 2
  * after a trip to App info, and step 1 (Allow restricted settings) after Accessibility settings,
  * since coming back with the service still off usually means its toggle was greyed out. Once the
- * service is on, it's the first setting - on launch or right after the user turned it on - and
- * never the master switch, where one stray Select would turn everything off.
+ * service is on, it's the first setting - never the master switch, where one stray Select would
+ * turn everything off.
  */
 private fun nextFocusOnResume(
     serviceEnabled: Boolean,
-    wasServiceEnabled: Boolean?,
     showRestrictedSettingsStep: Boolean,
     lastSetupStep: FocusStop?
-): FocusStop? = when {
-    serviceEnabled -> FocusStop.QUICK_JUMP_KEY.takeIf { wasServiceEnabled != true }
+): FocusStop = when {
+    serviceEnabled -> FocusStop.QUICK_JUMP_KEY
     !showRestrictedSettingsStep -> FocusStop.SETUP_ACCESSIBILITY
     lastSetupStep == FocusStop.SETUP_APP_INFO -> FocusStop.SETUP_ACCESSIBILITY
     else -> FocusStop.SETUP_APP_INFO
