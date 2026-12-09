@@ -156,7 +156,7 @@ fun AppFilterScreen(
             HelpStrip(
                 text = when (focus) {
                     FilterFocus.SEARCH -> when {
-                        typing -> "Type to filter. Down for results · Back to stop typing."
+                        typing -> "Type to filter. Back to stop typing, then Down for results."
                         query.isNotEmpty() -> "Select to edit the search · Back clears it."
                         else -> "Select to search · Down for the app list."
                     }
@@ -231,8 +231,9 @@ fun AppFilterScreen(
 
 /**
  * The search row is one focus stop in two forms: a plain row showing the query (Select starts
- * typing), and while typing, the text field itself. Down from the field goes to the first
- * result; Enter stops typing.
+ * typing), and while typing, the text field itself. Enter stops typing. A real D-pad Down from
+ * the field goes to the first result, but the help doesn't promise it: an on-screen keyboard
+ * swallows Down, and a remapped Down types its letter in Input mode.
  */
 @Composable
 private fun SearchRow(
