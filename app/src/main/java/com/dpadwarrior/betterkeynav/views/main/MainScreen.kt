@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -71,6 +72,16 @@ fun MainScreen(
                 .padding(vertical = 8.dp)
         ) {
             if (!serviceEnabled) {
+                SideEffect {
+                    stops.setHelp(
+                        FocusStop.SETUP_APP_INFO,
+                        StopHelp("In App info, open the ⋮ menu and choose Allow restricted settings.")
+                    )
+                    stops.setHelp(
+                        FocusStop.SETUP_ACCESSIBILITY,
+                        StopHelp("In Accessibility settings, open BetterKeyNav and turn it on.")
+                    )
+                }
                 AccessibilitySetupCard(
                     showRestrictedSettingsStep = showRestrictedSettingsStep,
                     onOpenAppInfoClick = { onAction(SettingsAction.OpenAppInfo) },
