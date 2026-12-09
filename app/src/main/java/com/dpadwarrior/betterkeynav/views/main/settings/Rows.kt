@@ -82,10 +82,12 @@ fun groupedRowColors(dimmed: Boolean = false): ListItemColors {
  * which is too faint to follow on the Titan 2's screen; the ring is the library's own stronger
  * indicator (2dp secondary + 3dp onSecondary strokes on the row's shape), not a custom overlay.
  *
- * The ring grows in with the theme's fastSpatialSpec, which lags behind fast D-pad presses, so
- * the rows get a motion scheme where that spec snaps ([FocusSnapMotionScheme]) and the ring is
- * there on the first frame. Nothing else in a row uses it on focus (the focused shape equals the
- * resting one); controls inside a row get the theme's motion back via [ThemeMotion].
+ * The ring grows in with the theme's fastSpatialSpec and fades out with its fastEffectsSpec, so
+ * during fast D-pad presses it lags and two rings show at once. The rows get a motion scheme
+ * where both specs snap ([FocusSnapMotionScheme]): the ring is there on the first frame and gone
+ * on the next, so only one ever shows. Nothing else in a row animates on focus (the focused
+ * shape equals the resting one); controls inside a row get the theme's motion back via
+ * [ThemeMotion].
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -100,10 +102,15 @@ fun ListFocusRing(content: @Composable () -> Unit) {
     }
 }
 
-/** The theme's [base] motion with fastSpatialSpec snapping - see [ListFocusRing]. */
+/**
+ * The theme's [base] motion with fastSpatialSpec and fastEffectsSpec snapping - see
+ * [ListFocusRing].
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private class FocusSnapMotionScheme(val base: MotionScheme) : MotionScheme by base {
     override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = snap()
+
+    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = snap()
 }
 
 /**
