@@ -1,8 +1,5 @@
 package com.dpadwarrior.betterkeynav.views.main.settings
 
-import com.dpadwarrior.betterkeynav.accessibility.QuickJumpHintStyle
-import com.dpadwarrior.betterkeynav.accessibility.hints.ClickModifier
-
 /**
  * Finds keys bound to more than one action. Pure, so the ViewModel, the rows and the binding
  * dialog all share one definition of what a conflict is.
@@ -34,12 +31,4 @@ object KeyConflicts {
             val keyCode = bindings[target] ?: return@mapNotNull null
             ownersOf(keyCode, bindings, except = target).firstOrNull()?.let { target to it }
         }.toMap()
-
-    /**
-     * True when the click modifier is a key that also types digits on many hardware keyboards
-     * (Alt), while hints are Numbers - so every hint pick would click. See
-     * [ClickModifier.conflictsWithNumberHints].
-     */
-    fun clickModifierTypesDigits(clickModifierKeyCode: Int?, hintStyle: QuickJumpHintStyle): Boolean =
-        hintStyle == QuickJumpHintStyle.NUMBERS && ClickModifier.conflictsWithNumberHints(clickModifierKeyCode)
 }

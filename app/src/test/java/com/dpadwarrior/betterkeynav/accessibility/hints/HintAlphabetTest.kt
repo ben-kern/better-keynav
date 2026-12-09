@@ -5,7 +5,6 @@ import com.dpadwarrior.betterkeynav.accessibility.QuickJumpHintStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HintAlphabetTest {
@@ -99,13 +98,5 @@ class HintAlphabetTest {
         )
         assertEquals(shiftAndAlt, ClickModifier.stripFrom(shiftAndAlt, KeyEvent.KEYCODE_Q))
         assertEquals(shiftAndAlt, ClickModifier.stripFrom(shiftAndAlt, null))
-    }
-
-    @Test
-    fun `given an alt modifier, when checking number hints, then it is flagged as conflicting`() {
-        assertTrue(ClickModifier.conflictsWithNumberHints(KeyEvent.KEYCODE_ALT_LEFT))
-        assertTrue(ClickModifier.conflictsWithNumberHints(KeyEvent.KEYCODE_ALT_RIGHT))
-        assertFalse(ClickModifier.conflictsWithNumberHints(KeyEvent.KEYCODE_SHIFT_LEFT))
-        assertFalse(ClickModifier.conflictsWithNumberHints(null))
     }
 }

@@ -24,13 +24,6 @@ object ClickModifier {
         else -> 0
     }
 
-    /**
-     * Alt types the number row on many hardware keyboards (e.g. Alt+letter on the Titan 2), so
-     * holding it to mean "click" collides with typing Numbers-style hints.
-     */
-    fun conflictsWithNumberHints(keyCode: Int?): Boolean =
-        metaMaskFor(keyCode) == KeyEvent.META_ALT_MASK
-
     /** [metaState] without the modifier's own bits, so e.g. Shift+1 still selects hint "1". */
     fun stripFrom(metaState: Int, modifierKeyCode: Int?): Int =
         metaState and metaMaskFor(modifierKeyCode).inv()

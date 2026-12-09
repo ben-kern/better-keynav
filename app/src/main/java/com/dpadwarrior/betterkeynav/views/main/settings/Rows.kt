@@ -179,7 +179,7 @@ fun RowTitle(text: String, emphasized: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** A conflict or clash warning: the one place rows use a container color (errorContainer). */
+/** A key conflict warning: the one place rows use a container color (errorContainer). */
 @Composable
 private fun WarningText(text: String) {
     Text(
@@ -205,12 +205,7 @@ fun KeyBindingRow(
     dimmed: Boolean = false
 ) {
     val conflict = state.conflicts[target]
-    val warning = when {
-        conflict != null -> "Also used by ${conflict.label}"
-        target == KeyBindingTarget.CLICK_MODIFIER && state.clickModifierTypesDigits ->
-            "Alt also types digits, so with Numbers hints every pick would click"
-        else -> null
-    }
+    val warning = conflict?.let { "Also used by ${it.label}" }
     SettingRow(
         stop = target.stop,
         stops = stops,

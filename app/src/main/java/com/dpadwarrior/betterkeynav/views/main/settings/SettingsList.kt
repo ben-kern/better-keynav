@@ -47,8 +47,7 @@ fun SettingsList(
                     stop = FocusStop.HINT_STYLE,
                     stops = stops,
                     title = "Hint style",
-                    description = "Numbers 0-9, or Letters A-Z (best on QWERTY)",
-                    warning = "Alt click modifier also types digits".takeIf { state.clickModifierTypesDigits },
+                    description = "Numbers for T9 keypads, Letters for QWERTY keyboards",
                     onClick = { onAction(SettingsAction.SetHintStyle(state.quickJumpHintStyle.other)) },
                     dimmed = dimmed
                 ) {

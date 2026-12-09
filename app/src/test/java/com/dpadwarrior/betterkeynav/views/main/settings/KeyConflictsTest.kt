@@ -1,10 +1,7 @@
 package com.dpadwarrior.betterkeynav.views.main.settings
 
 import android.view.KeyEvent
-import com.dpadwarrior.betterkeynav.accessibility.QuickJumpHintStyle
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KeyConflictsTest {
@@ -102,14 +99,5 @@ class KeyConflictsTest {
         val state = SettingsState(quickJump = KeyEvent.KEYCODE_M, dpadDown = KeyEvent.KEYCODE_M)
         assertEquals(KeyBindingTarget.entries.toSet(), state.keyBindings.keys)
         assertEquals(KeyBindingTarget.DPAD_DOWN, KeyConflicts.find(state.keyBindings)[KeyBindingTarget.QUICK_JUMP])
-    }
-
-    @Test
-    fun `alt click modifier only clashes with number hints`() {
-        assertTrue(KeyConflicts.clickModifierTypesDigits(KeyEvent.KEYCODE_ALT_LEFT, QuickJumpHintStyle.NUMBERS))
-        assertTrue(KeyConflicts.clickModifierTypesDigits(KeyEvent.KEYCODE_ALT_RIGHT, QuickJumpHintStyle.NUMBERS))
-        assertFalse(KeyConflicts.clickModifierTypesDigits(KeyEvent.KEYCODE_ALT_LEFT, QuickJumpHintStyle.LETTERS))
-        assertFalse(KeyConflicts.clickModifierTypesDigits(KeyEvent.KEYCODE_SHIFT_LEFT, QuickJumpHintStyle.NUMBERS))
-        assertFalse(KeyConflicts.clickModifierTypesDigits(null, QuickJumpHintStyle.NUMBERS))
     }
 }

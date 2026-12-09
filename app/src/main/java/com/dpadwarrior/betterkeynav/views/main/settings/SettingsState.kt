@@ -48,9 +48,6 @@ data class SettingsState(
 
     fun keyCodeFor(target: KeyBindingTarget): Int? = keyBindings[target]
 
-    val clickModifierTypesDigits: Boolean
-        get() = KeyConflicts.clickModifierTypesDigits(clickModifierKeyCode, quickJumpHintStyle)
-
     fun appFilterMode(feature: AppFilterFeature): AppFilterMode = when (feature) {
         AppFilterFeature.FOCUS_HIGHLIGHT -> focusHighlightAppFilterMode
         AppFilterFeature.TOUCH_LOCK -> touchLockAppFilterMode

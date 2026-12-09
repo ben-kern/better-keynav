@@ -38,8 +38,8 @@ import com.dpadwarrior.betterkeynav.views.dpadFocusHighlight
  * back to normal, so remapped D-pad keys can reach Clear / Cancel / Set; moving back up to the
  * key area listens again.
  *
- * [warningFor] explains what's wrong with a captured key (already used elsewhere, clashes with
- * Numbers hints), or returns null.
+ * [warningFor] explains what's wrong with a captured key (already used elsewhere), or returns
+ * null.
  */
 @Composable
 fun KeyBindingDialog(
@@ -133,11 +133,5 @@ fun KeyBindingDialog(
 /** The warning [KeyBindingDialog] shows for [keyCode] when binding it to [target]. */
 fun SettingsState.keyWarning(target: KeyBindingTarget, keyCode: Int): String? {
     val owner = KeyConflicts.ownersOf(keyCode, keyBindings, except = target).firstOrNull()
-    if (owner != null) return "Already used by ${owner.label}. Set will remove it there."
-    if (target == KeyBindingTarget.CLICK_MODIFIER &&
-        KeyConflicts.clickModifierTypesDigits(keyCode, quickJumpHintStyle)
-    ) {
-        return "Alt types digits on many keyboards, so with Numbers hints every pick would click."
-    }
-    return null
+    return owner?.let { "Already used by ${it.label}. Set will remove it there." }
 }

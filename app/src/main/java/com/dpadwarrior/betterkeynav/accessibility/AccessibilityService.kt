@@ -1083,7 +1083,7 @@ class BetterKeyNavAccessibilityService : AccessibilityService() {
     // The click modifier's own meta bits are ignored first, so e.g. Shift+1 with a Shift modifier
     // still picks "1" (to click it). If that types no hint, the full meta state is tried too: with
     // an Alt modifier on an Alt-chord number row the digit only exists with Alt held - the hint
-    // still works, it just always clicks (the settings screen warns about this combination).
+    // still works, it just always clicks.
     private fun resolveQuickJumpHintIndex(event: KeyEvent): Int? {
         val modifier = activeClickModifier()
         if (event.keyCode == modifier) return null
