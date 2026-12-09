@@ -3,6 +3,7 @@ package com.dpadwarrior.betterkeynav.views.main.settings
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -58,9 +60,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.dpadwarrior.betterkeynav.accessibility.AppFilterMode
-import com.dpadwarrior.betterkeynav.views.dpadFocusHighlight
-
-private val RowShape = RoundedCornerShape(12.dp)
 
 /** Which part of the screen has focus, for the layered Back. */
 private enum class FilterFocus { SEARCH, MODE, APP }
@@ -235,19 +234,21 @@ private fun SearchRow(
     onFocused: () -> Unit
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
+    var focused by remember { mutableStateOf(false) }
+    val shapes = groupedRowShapes(0, 1)
     val rowModifier = Modifier
         .fillMaxWidth()
-        .padding(horizontal = 4.dp, vertical = 4.dp)
+        .padding(horizontal = 16.dp, vertical = 4.dp)
 
     if (typing) {
         LaunchedEffect(Unit) { keyboard?.show() }
         Column {
             Box(
                 modifier = rowModifier
-                    .padding(4.dp)
-                    .border(3.dp, MaterialTheme.colorScheme.primary, RowShape)
-                    .heightIn(min = 52.dp)
-                    .padding(horizontal = 12.dp),
+                    .background(MaterialTheme.colorScheme.surfaceContainer, shapes.shape)
+                    .border(3.dp, MaterialTheme.colorScheme.primary, shapes.shape)
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 BasicTextField(
@@ -286,23 +287,21 @@ private fun SearchRow(
     } else {
         Row(
             modifier = rowModifier
-                .dpadFocusHighlight(RowShape)
-                .onFocusChanged { if (it.isFocused) onFocused() }
+                .settingsRowContainer(shapes)
+                .onFocusChanged {
+                    focused = it.isFocused
+                    if (it.isFocused) onFocused()
+                }
                 .focusRequester(rowRequester)
                 .clickable(onClick = onStartTyping)
-                .heightIn(min = 52.dp)
-                .padding(horizontal = 12.dp),
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("⌕", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
             Column {
-                Text(
-                    text = query.ifEmpty { "Search apps" },
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                RowTitle(query.ifEmpty { "Search apps" }, emphasized = focused)
                 Text(
                     text = if (query.isEmpty()) "Select to type an app name" else "Select to edit · Back clears it",
                     style = MaterialTheme.typography.bodyMedium,
@@ -325,33 +324,38 @@ private fun SearchHint(text: String) {
 
 @Composable
 private fun ModeRow(mode: AppFilterMode, description: String, onClick: () -> Unit, onFocused: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp)
-            .dpadFocusHighlight(RowShape)
-            .onFocusChanged { if (it.isFocused) onFocused() }
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .settingsRowContainer(groupedRowShapes(0, 1))
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
             .clickable(onClick = onClick)
-            .heightIn(min = 52.dp)
-            .padding(horizontal = 12.dp),
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text("Applies to", style = MaterialTheme.typography.bodyLarge)
+            RowTitle("Applies to", emphasized = focused)
             Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(mode.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SectionLabel(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleSmall,
+        style = MaterialTheme.typography.titleSmallEmphasized,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
+        modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 16.dp, bottom = 8.dp)
     )
 }
 
@@ -364,16 +368,20 @@ private fun LazyListScope.appItems(
 ) {
     itemsIndexed(apps, key = { _, app -> app.packageName }) { index, app ->
         val checked = app.packageName in selectedPackages
+        var focused by remember { mutableStateOf(false) }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp)
-                .dpadFocusHighlight(RowShape)
-                .onFocusChanged { if (it.isFocused) onFocused() }
+                .padding(start = 16.dp, end = 16.dp, bottom = RowGap)
+                .settingsRowContainer(groupedRowShapes(index, apps.size))
+                .onFocusChanged {
+                    focused = it.isFocused
+                    if (it.isFocused) onFocused()
+                }
                 .then(if (index == 0 && firstRequester != null) Modifier.focusRequester(firstRequester) else Modifier)
                 .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle(app.packageName) })
-                .heightIn(min = 52.dp)
-                .padding(horizontal = 12.dp),
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -382,13 +390,7 @@ private fun LazyListScope.appItems(
                 contentDescription = null,
                 modifier = Modifier.size(32.dp)
             )
-            Text(
-                text = app.label,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
+            RowTitle(app.label, emphasized = focused, modifier = Modifier.weight(1f))
             Checkbox(checked = checked, onCheckedChange = null)
         }
     }

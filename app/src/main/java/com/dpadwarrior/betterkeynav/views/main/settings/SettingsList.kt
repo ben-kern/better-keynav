@@ -31,131 +31,155 @@ fun SettingsList(
 
     Column {
         SettingsSection(title = "Quick Jump") {
-            KeyBindingRow(
-                target = KeyBindingTarget.QUICK_JUMP,
-                state = state,
-                stops = stops,
-                title = "Trigger key",
-                description = "Labels everything on screen; type a label to jump there",
-                onEdit = onEdit,
-                dimmed = dimmed
-            )
-            SettingRow(
-                stop = FocusStop.HINT_STYLE,
-                stops = stops,
-                title = "Hint style",
-                description = "Numbers 0-9, or Letters A-Z (best on QWERTY)",
-                warning = "Alt click modifier also types digits".takeIf { state.clickModifierTypesDigits },
-                onClick = { onAction(SettingsAction.SetHintStyle(state.quickJumpHintStyle.other)) },
-                dimmed = dimmed
-            ) {
-                Text(
-                    text = state.quickJumpHintStyle.label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
+            row {
+                KeyBindingRow(
+                    target = KeyBindingTarget.QUICK_JUMP,
+                    state = state,
+                    stops = stops,
+                    title = "Trigger key",
+                    description = "Labels everything on screen; type a label to jump there",
+                    onEdit = onEdit,
+                    dimmed = dimmed
                 )
             }
-            KeyBindingRow(
-                target = KeyBindingTarget.CLICK_MODIFIER,
-                state = state,
-                stops = stops,
-                title = "Click modifier",
-                description = "Hold while typing a label to click it. Shift works best",
-                onEdit = onEdit,
-                dimmed = dimmed
-            )
+            row {
+                SettingRow(
+                    stop = FocusStop.HINT_STYLE,
+                    stops = stops,
+                    title = "Hint style",
+                    description = "Numbers 0-9, or Letters A-Z (best on QWERTY)",
+                    warning = "Alt click modifier also types digits".takeIf { state.clickModifierTypesDigits },
+                    onClick = { onAction(SettingsAction.SetHintStyle(state.quickJumpHintStyle.other)) },
+                    dimmed = dimmed
+                ) {
+                    Text(
+                        text = state.quickJumpHintStyle.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+            row {
+                KeyBindingRow(
+                    target = KeyBindingTarget.CLICK_MODIFIER,
+                    state = state,
+                    stops = stops,
+                    title = "Click modifier",
+                    description = "Hold while typing a label to click it. Shift works best",
+                    onEdit = onEdit,
+                    dimmed = dimmed
+                )
+            }
         }
 
         SettingsSection(title = "Navigation") {
-            KeyBindingRow(
-                target = KeyBindingTarget.JUMP_TO_FIRST,
-                state = state,
-                stops = stops,
-                title = "Jump to first",
-                description = "Moves focus to the first item on screen",
-                onEdit = onEdit,
-                dimmed = dimmed
-            )
-            KeyBindingRow(
-                target = KeyBindingTarget.JUMP_TO_LAST,
-                state = state,
-                stops = stops,
-                title = "Jump to last",
-                description = "Moves focus to the last item on screen",
-                onEdit = onEdit,
-                dimmed = dimmed
-            )
-            SettingRow(
-                stop = FocusStop.SCROLL_TALL_FOCUS,
-                stops = stops,
-                title = "Scroll through tall items",
-                description = "Up/Down reveal the rest of a tall item before moving on",
-                checked = state.scrollTallFocusEnabled,
-                onClick = { onAction(SettingsAction.SetScrollTallFocus(!state.scrollTallFocusEnabled)) },
-                dimmed = dimmed
-            )
-            SettingRow(
-                stop = FocusStop.FOCUS_HIGHLIGHT,
-                stops = stops,
-                title = "Focus highlight",
-                description = "Draws a border around the focused item",
-                checked = state.focusHighlightEnabled,
-                onClick = { onAction(SettingsAction.SetFocusHighlight(!state.focusHighlightEnabled)) },
-                dimmed = dimmed
-            )
-            LinkRow(
-                stop = FocusStop.FOCUS_HIGHLIGHT_APPS,
-                stops = stops,
-                title = "Focus highlight apps",
-                summary = appFilterSummary(state.focusHighlightAppFilterMode, state.focusHighlightAppList.size),
-                onClick = { onAction(SettingsAction.OpenAppFilter(AppFilterFeature.FOCUS_HIGHLIGHT)) },
-                dimmed = dimmed || !state.focusHighlightEnabled
-            )
+            row {
+                KeyBindingRow(
+                    target = KeyBindingTarget.JUMP_TO_FIRST,
+                    state = state,
+                    stops = stops,
+                    title = "Jump to first",
+                    description = "Moves focus to the first item on screen",
+                    onEdit = onEdit,
+                    dimmed = dimmed
+                )
+            }
+            row {
+                KeyBindingRow(
+                    target = KeyBindingTarget.JUMP_TO_LAST,
+                    state = state,
+                    stops = stops,
+                    title = "Jump to last",
+                    description = "Moves focus to the last item on screen",
+                    onEdit = onEdit,
+                    dimmed = dimmed
+                )
+            }
+            row {
+                SettingRow(
+                    stop = FocusStop.SCROLL_TALL_FOCUS,
+                    stops = stops,
+                    title = "Scroll through tall items",
+                    description = "Up/Down reveal the rest of a tall item before moving on",
+                    checked = state.scrollTallFocusEnabled,
+                    onClick = { onAction(SettingsAction.SetScrollTallFocus(!state.scrollTallFocusEnabled)) },
+                    dimmed = dimmed
+                )
+            }
+            row {
+                SettingRow(
+                    stop = FocusStop.FOCUS_HIGHLIGHT,
+                    stops = stops,
+                    title = "Focus highlight",
+                    description = "Draws a border around the focused item",
+                    checked = state.focusHighlightEnabled,
+                    onClick = { onAction(SettingsAction.SetFocusHighlight(!state.focusHighlightEnabled)) },
+                    dimmed = dimmed
+                )
+            }
+            row {
+                LinkRow(
+                    stop = FocusStop.FOCUS_HIGHLIGHT_APPS,
+                    stops = stops,
+                    title = "Focus highlight apps",
+                    summary = appFilterSummary(state.focusHighlightAppFilterMode, state.focusHighlightAppList.size),
+                    onClick = { onAction(SettingsAction.OpenAppFilter(AppFilterFeature.FOCUS_HIGHLIGHT)) },
+                    dimmed = dimmed || !state.focusHighlightEnabled
+                )
+            }
         }
 
         SettingsSection(title = "Touch lock") {
-            KeyBindingRow(
-                target = KeyBindingTarget.TOUCH_LOCK,
-                state = state,
-                stops = stops,
-                title = "Long-press key",
-                description = "Hold to lock or unlock the touchscreen. A tap works as usual",
-                onEdit = onEdit,
-                dimmed = dimmed
-            )
-            LinkRow(
-                stop = FocusStop.TOUCH_LOCK_APPS,
-                stops = stops,
-                title = "Touch lock apps",
-                summary = appFilterSummary(state.touchLockAppFilterMode, state.touchLockAppList.size),
-                onClick = { onAction(SettingsAction.OpenAppFilter(AppFilterFeature.TOUCH_LOCK)) },
-                dimmed = dimmed
-            )
+            row {
+                KeyBindingRow(
+                    target = KeyBindingTarget.TOUCH_LOCK,
+                    state = state,
+                    stops = stops,
+                    title = "Long-press key",
+                    description = "Hold to lock or unlock the touchscreen. A tap works as usual",
+                    onEdit = onEdit,
+                    dimmed = dimmed
+                )
+            }
+            row {
+                LinkRow(
+                    stop = FocusStop.TOUCH_LOCK_APPS,
+                    stops = stops,
+                    title = "Touch lock apps",
+                    summary = appFilterSummary(state.touchLockAppFilterMode, state.touchLockAppList.size),
+                    onClick = { onAction(SettingsAction.OpenAppFilter(AppFilterFeature.TOUCH_LOCK)) },
+                    dimmed = dimmed
+                )
+            }
         }
 
         SettingsSection(title = "D-pad remapping") {
-            DpadSection(state = state, stops = stops, onAction = onAction, onEdit = onEdit, dimmed = dimmed)
+            dpadRows(state = state, stops = stops, onAction = onAction, onEdit = onEdit, dimmed = dimmed)
         }
 
         SettingsSection(title = "System shortcuts") {
-            KeyBindingRow(
-                target = KeyBindingTarget.OPEN_NOTIFICATIONS,
-                state = state,
-                stops = stops,
-                title = "Open notifications",
-                description = "Pulls down the notification shade from anywhere",
-                onEdit = onEdit,
-                dimmed = dimmed
-            )
-            KeyBindingRow(
-                target = KeyBindingTarget.OPEN_QUICK_SETTINGS,
-                state = state,
-                stops = stops,
-                title = "Open quick settings",
-                description = "Opens quick settings from anywhere",
-                onEdit = onEdit,
-                dimmed = dimmed
-            )
+            row {
+                KeyBindingRow(
+                    target = KeyBindingTarget.OPEN_NOTIFICATIONS,
+                    state = state,
+                    stops = stops,
+                    title = "Open notifications",
+                    description = "Pulls down the notification shade from anywhere",
+                    onEdit = onEdit,
+                    dimmed = dimmed
+                )
+            }
+            row {
+                KeyBindingRow(
+                    target = KeyBindingTarget.OPEN_QUICK_SETTINGS,
+                    state = state,
+                    stops = stops,
+                    title = "Open quick settings",
+                    description = "Opens quick settings from anywhere",
+                    onEdit = onEdit,
+                    dimmed = dimmed
+                )
+            }
         }
     }
 

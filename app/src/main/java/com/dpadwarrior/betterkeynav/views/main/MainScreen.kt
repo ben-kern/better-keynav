@@ -26,6 +26,7 @@ import com.dpadwarrior.betterkeynav.views.main.settings.FocusStops
 import com.dpadwarrior.betterkeynav.views.main.settings.SettingRow
 import com.dpadwarrior.betterkeynav.views.main.settings.SettingsAction
 import com.dpadwarrior.betterkeynav.views.main.settings.SettingsList
+import com.dpadwarrior.betterkeynav.views.main.settings.SettingsSection
 import com.dpadwarrior.betterkeynav.views.main.settings.SettingsState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,18 +72,22 @@ fun MainScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
             } else {
-                SettingRow(
-                    stop = FocusStop.MASTER_SWITCH,
-                    stops = stops,
-                    title = "BetterKeyNav",
-                    description = if (settingsState.appEnabled) {
-                        "On. Pausing keeps your settings"
-                    } else {
-                        "Paused - keys work as normal"
-                    },
-                    checked = settingsState.appEnabled,
-                    onClick = { onAction(SettingsAction.SetAppEnabled(!settingsState.appEnabled)) }
-                )
+                SettingsSection(title = null, modifier = Modifier.padding(top = 8.dp)) {
+                    row {
+                        SettingRow(
+                            stop = FocusStop.MASTER_SWITCH,
+                            stops = stops,
+                            title = "BetterKeyNav",
+                            description = if (settingsState.appEnabled) {
+                                "On. Pausing keeps your settings"
+                            } else {
+                                "Paused - keys work as normal"
+                            },
+                            checked = settingsState.appEnabled,
+                            onClick = { onAction(SettingsAction.SetAppEnabled(!settingsState.appEnabled)) }
+                        )
+                    }
+                }
             }
 
             SettingsList(state = settingsState, stops = stops, onAction = onAction)
