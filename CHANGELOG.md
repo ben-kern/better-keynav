@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0-beta](https://github.com/dpad-warrior/better-keynav/compare/v0.3.0-beta...v0.4.0-beta) (2026-12-09)
+
+
+### Features
+
+* guide Android 13+ users through Allow restricted settings ([#25](https://github.com/dpad-warrior/better-keynav/issues/25)) ([9817f7d](https://github.com/dpad-warrior/better-keynav/commit/9817f7d544e92ebd56985d4928d251be93da9c74))
+* **settings:** D-pad-first settings redesign ([#27](https://github.com/dpad-warrior/better-keynav/issues/27)) ([3eb2463](https://github.com/dpad-warrior/better-keynav/commit/3eb24631c575981b9f48167dab1379d032ce496f))
+
 ## [0.3.0-beta](https://github.com/dpad-warrior/better-keynav/compare/v0.2.0-alpha...v0.3.0-beta) (2026-12-07)
 
 
