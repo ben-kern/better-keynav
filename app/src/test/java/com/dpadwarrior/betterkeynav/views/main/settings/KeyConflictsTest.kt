@@ -24,12 +24,45 @@ class KeyConflictsTest {
     fun `two actions on one key point at each other`() {
         val bindings = mapOf(
             KeyBindingTarget.QUICK_JUMP to KeyEvent.KEYCODE_M,
-            KeyBindingTarget.TOUCH_LOCK to KeyEvent.KEYCODE_M
+            KeyBindingTarget.JUMP_TO_FIRST to KeyEvent.KEYCODE_M
         )
         assertEquals(
             mapOf(
-                KeyBindingTarget.QUICK_JUMP to KeyBindingTarget.TOUCH_LOCK,
-                KeyBindingTarget.TOUCH_LOCK to KeyBindingTarget.QUICK_JUMP
+                KeyBindingTarget.QUICK_JUMP to KeyBindingTarget.JUMP_TO_FIRST,
+                KeyBindingTarget.JUMP_TO_FIRST to KeyBindingTarget.QUICK_JUMP
+            ),
+            KeyConflicts.find(bindings)
+        )
+    }
+
+    @Test
+    fun `touch lock may share a key with another action`() {
+        val bindings = mapOf(
+            KeyBindingTarget.QUICK_JUMP to KeyEvent.KEYCODE_M,
+            KeyBindingTarget.TOUCH_LOCK to KeyEvent.KEYCODE_M
+        )
+        assertEquals(emptyMap<KeyBindingTarget, KeyBindingTarget>(), KeyConflicts.find(bindings))
+        assertEquals(
+            emptyList<KeyBindingTarget>(),
+            KeyConflicts.ownersOf(KeyEvent.KEYCODE_M, bindings, except = KeyBindingTarget.QUICK_JUMP)
+        )
+        assertEquals(
+            emptyList<KeyBindingTarget>(),
+            KeyConflicts.ownersOf(KeyEvent.KEYCODE_M, bindings, except = KeyBindingTarget.TOUCH_LOCK)
+        )
+    }
+
+    @Test
+    fun `touch lock on a shared key doesn't hide a clash between two other actions`() {
+        val bindings = mapOf(
+            KeyBindingTarget.QUICK_JUMP to KeyEvent.KEYCODE_M,
+            KeyBindingTarget.TOUCH_LOCK to KeyEvent.KEYCODE_M,
+            KeyBindingTarget.OPEN_NOTIFICATIONS to KeyEvent.KEYCODE_M
+        )
+        assertEquals(
+            mapOf(
+                KeyBindingTarget.QUICK_JUMP to KeyBindingTarget.OPEN_NOTIFICATIONS,
+                KeyBindingTarget.OPEN_NOTIFICATIONS to KeyBindingTarget.QUICK_JUMP
             ),
             KeyConflicts.find(bindings)
         )
@@ -52,10 +85,10 @@ class KeyConflictsTest {
     fun `ownersOf skips the action being bound`() {
         val bindings = mapOf(
             KeyBindingTarget.QUICK_JUMP to KeyEvent.KEYCODE_M,
-            KeyBindingTarget.TOUCH_LOCK to KeyEvent.KEYCODE_M
+            KeyBindingTarget.DPAD_DOWN to KeyEvent.KEYCODE_M
         )
         assertEquals(
-            listOf(KeyBindingTarget.TOUCH_LOCK),
+            listOf(KeyBindingTarget.DPAD_DOWN),
             KeyConflicts.ownersOf(KeyEvent.KEYCODE_M, bindings, except = KeyBindingTarget.QUICK_JUMP)
         )
         assertEquals(
