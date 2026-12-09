@@ -8,7 +8,6 @@ import android.os.Bundle
 import android.provider.Settings
 import android.text.TextUtils
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -43,9 +42,8 @@ private val AppFilterFeature.screen: Screen
 
 private val AppFilterFeature.modeDescription: String
     get() = when (this) {
-        AppFilterFeature.FOCUS_HIGHLIGHT -> "Which apps the highlight applies to"
-        AppFilterFeature.TOUCH_LOCK -> "Which apps touch lock applies to - in the others, " +
-            "touch keeps working while the lock is on"
+        AppFilterFeature.FOCUS_HIGHLIGHT -> "Which apps get the focus highlight"
+        AppFilterFeature.TOUCH_LOCK -> "Which apps touch lock applies to. Touch still works in the others"
     }
 
 class MainView : ComponentActivity() {
@@ -77,7 +75,6 @@ class MainView : ComponentActivity() {
                     screen = Screen.MAIN
                     pendingFocus = stops.lastFocused
                 }
-                BackHandler(enabled = screen != Screen.MAIN, onBack = leaveSubScreen)
 
                 val lifecycleOwner = LocalLifecycleOwner.current
                 DisposableEffect(lifecycleOwner) {

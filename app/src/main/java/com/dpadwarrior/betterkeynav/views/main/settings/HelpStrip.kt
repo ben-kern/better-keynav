@@ -4,7 +4,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +51,8 @@ fun HelpStrip(
         }
     }
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier) {
-        Column(modifier = Modifier.navigationBarsPadding()) {
+        // Sits above the on-screen keyboard while it's up (e.g. typing an app search).
+        Column(modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))) {
             HorizontalDivider()
             val style = MaterialTheme.typography.bodySmall
             // The invisible placeholder fixes the height at two lines of the full-size style;

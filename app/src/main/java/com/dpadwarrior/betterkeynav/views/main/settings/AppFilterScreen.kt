@@ -1,22 +1,33 @@
 package com.dpadwarrior.betterkeynav.views.main.settings
 
+import android.view.KeyEvent as AndroidKeyEvent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -26,19 +37,44 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.dpadwarrior.betterkeynav.accessibility.AppFilterMode
+import com.dpadwarrior.betterkeynav.views.dpadFocusHighlight
+
+private val RowShape = RoundedCornerShape(12.dp)
+
+/** Which part of the screen has focus, for the help strip and the layered Back. */
+private enum class FilterFocus { SEARCH, MODE, APP }
 
 /**
  * Dedicated screen (not a dialog) for scoping a feature (focus highlight, touch lock) to specific
  * apps, since the installed-app list can be long - opened from the feature's row in [SettingsList].
+ *
+ * The first stop is a Search row; Select on it starts typing (BetterKeyNav's Input mode lets
+ * remapped keys type normally here) and the list filters live. Selected apps come first under
+ * "Selected (n)". While searching, the Mode row and that header are hidden so the
+ * first result is one Down away. Back steps out a level at a time: stop typing (keeping the
+ * filter), go from a result up to the search, clear the filter, leave.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AppFilterScreen(
     feature: AppFilterFeature,
@@ -50,9 +86,59 @@ fun AppFilterScreen(
     onBack: () -> Unit
 ) {
     var apps by remember { mutableStateOf<List<InstalledApp>?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var typing by rememberSaveable { mutableStateOf(false) }
+    var focus by remember { mutableStateOf<FilterFocus?>(null) }
 
-    LaunchedEffect(Unit) {
-        apps = loadInstalledApps()
+    val searchRequester = remember { FocusRequester() }
+    val fieldRequester = remember { FocusRequester() }
+    val firstResultRequester = remember { FocusRequester() }
+    // Focus to move once the search row has switched between its row and field forms.
+    var pendingFocus by remember { mutableStateOf<FocusRequester?>(searchRequester) }
+
+    LaunchedEffect(Unit) { apps = loadInstalledApps() }
+
+    LaunchedEffect(pendingFocus, apps) {
+        val requester = pendingFocus ?: return@LaunchedEffect
+        withFrameNanos {}
+        if (runCatching { requester.requestFocus() }.getOrDefault(false)) pendingFocus = null
+    }
+
+    fun stopTyping(then: FocusRequester = searchRequester) {
+        typing = false
+        pendingFocus = then
+    }
+
+    // With an on-screen keyboard up, the first Back closes the keyboard and never reaches us;
+    // treat that as "stop typing" too.
+    val imeVisible = WindowInsets.isImeVisible
+    var imeWasVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(imeVisible) {
+        if (imeWasVisible && !imeVisible && typing) stopTyping()
+        imeWasVisible = imeVisible
+    }
+
+    BackHandler {
+        when {
+            typing -> stopTyping()
+            focus == FilterFocus.APP && query.isNotEmpty() -> pendingFocus = searchRequester
+            query.isNotEmpty() -> query = ""
+            else -> onBack()
+        }
+    }
+
+    val searching = typing || query.isNotEmpty()
+    // The selection the list is ordered by. Re-taken only when searching starts or stops, so
+    // checking or unchecking an app never moves it (and focus) while the user is on it.
+    var pinnedSelection by remember { mutableStateOf(selectedPackages) }
+    LaunchedEffect(searching) { pinnedSelection = selectedPackages }
+    val toggle: (String) -> Unit = { packageName ->
+        onAction(
+            SettingsAction.SetAppFilterApps(
+                feature,
+                if (packageName in selectedPackages) selectedPackages - packageName else selectedPackages + packageName
+            )
+        )
     }
 
     Scaffold(
@@ -65,99 +151,249 @@ fun AppFilterScreen(
                     }
                 }
             )
+        },
+        bottomBar = {
+            HelpStrip(
+                text = when (focus) {
+                    FilterFocus.SEARCH -> when {
+                        typing -> "Type to filter. Down for results · Back to stop typing."
+                        query.isNotEmpty() -> "Select to edit the search · Back clears it."
+                        else -> "Select to search · Down for the app list."
+                    }
+                    FilterFocus.MODE -> "$modeDescription. Select switches."
+                    FilterFocus.APP ->
+                        if (query.isNotEmpty()) "Select to add or remove · Back to the search."
+                        else "Select to add or remove this app."
+                    null -> "Select to search apps."
+                }
+            )
         }
     ) { innerPadding ->
-        Column(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-            AppFilterModeListItem(
-                mode = mode,
-                description = modeDescription,
-                onModeChange = { onAction(SettingsAction.SetAppFilterMode(feature, it)) }
-            )
-            HorizontalDivider()
+        LazyColumn(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
+            item(key = "search") {
+                SearchRow(
+                    query = query,
+                    typing = typing,
+                    onQueryChange = { query = it },
+                    onStartTyping = { typing = true; pendingFocus = fieldRequester },
+                    onStopTyping = { stopTyping() },
+                    onDownFromField = { stopTyping(then = firstResultRequester) },
+                    rowRequester = searchRequester,
+                    fieldRequester = fieldRequester,
+                    onFocused = { focus = FilterFocus.SEARCH }
+                )
+            }
+            if (!searching) {
+                item(key = "mode") {
+                    ModeRow(
+                        mode = mode,
+                        onClick = {
+                            onAction(SettingsAction.SetAppFilterMode(feature, mode.other))
+                        },
+                        onFocused = { focus = FilterFocus.MODE }
+                    )
+                }
+            }
 
             val currentApps = apps
             if (currentApps == null) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            } else {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(currentApps, key = { it.packageName }) { app ->
-                        val checked = app.packageName in selectedPackages
-                        ListItem(
-                            headlineContent = { Text(app.label) },
-                            supportingContent = { Text(app.packageName) },
-                            leadingContent = {
-                                Image(
-                                    bitmap = remember(app.icon) { app.icon.toBitmap().asImageBitmap() },
-                                    contentDescription = null,
-                                    modifier = Modifier.size(40.dp)
-                                )
-                            },
-                            trailingContent = {
-                                Checkbox(
-                                    checked = checked,
-                                    onCheckedChange = { isChecked ->
-                                        onAction(SettingsAction.SetAppFilterApps(
-                                                feature,
-                                                if (isChecked) selectedPackages + app.packageName else selectedPackages - app.packageName
-                                            )
-                                        )
-                                    }
-                                )
-                            },
-                            modifier = Modifier.clickable {
-                                onAction(SettingsAction.SetAppFilterApps(
-                                        feature,
-                                        if (checked) selectedPackages - app.packageName else selectedPackages + app.packageName
-                                    )
-                                )
-                            }
-                        )
+                item(key = "loading") {
+                    Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
                     }
+                }
+                return@LazyColumn
+            }
+
+            val onAppFocused = { focus = FilterFocus.APP }
+            if (searching) {
+                val results = currentApps
+                    .filter { it.matches(query) }
+                    .sortedBy { it.packageName !in pinnedSelection }
+                if (results.isEmpty()) {
+                    item(key = "empty") { SectionLabel("No apps match \"$query\"") }
+                }
+                appItems(results, selectedPackages, firstResultRequester, toggle, onAppFocused)
+            } else {
+                val (selectedFirst, others) = currentApps.partition { it.packageName in pinnedSelection }
+                if (selectedFirst.isNotEmpty()) {
+                    item(key = "selected-header") { SectionLabel("Selected (${selectedPackages.size})") }
+                    appItems(selectedFirst, selectedPackages, firstResultRequester, toggle, onAppFocused)
+                    item(key = "all-header") { SectionLabel("All apps") }
+                    appItems(others, selectedPackages, null, toggle, onAppFocused)
+                } else {
+                    appItems(others, selectedPackages, firstResultRequester, toggle, onAppFocused)
                 }
             }
         }
     }
 }
+
+/**
+ * The search row is one focus stop in two forms: a plain row showing the query (Select starts
+ * typing), and while typing, the text field itself. Down from the field goes to the first
+ * result; Enter stops typing.
+ */
+@Composable
+private fun SearchRow(
+    query: String,
+    typing: Boolean,
+    onQueryChange: (String) -> Unit,
+    onStartTyping: () -> Unit,
+    onStopTyping: () -> Unit,
+    onDownFromField: () -> Unit,
+    rowRequester: FocusRequester,
+    fieldRequester: FocusRequester,
+    onFocused: () -> Unit
+) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val rowModifier = Modifier
+        .fillMaxWidth()
+        .padding(horizontal = 4.dp, vertical = 4.dp)
+
+    if (typing) {
+        LaunchedEffect(Unit) { keyboard?.show() }
+        Box(
+            modifier = rowModifier
+                .padding(4.dp)
+                .border(3.dp, MaterialTheme.colorScheme.primary, RowShape)
+                .heightIn(min = 52.dp)
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { onStopTyping() }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(fieldRequester)
+                    .onFocusChanged { if (it.isFocused) onFocused() }
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (event.nativeKeyEvent.keyCode) {
+                            AndroidKeyEvent.KEYCODE_DPAD_DOWN -> { onDownFromField(); true }
+                            AndroidKeyEvent.KEYCODE_ENTER, AndroidKeyEvent.KEYCODE_NUMPAD_ENTER,
+                            AndroidKeyEvent.KEYCODE_DPAD_CENTER -> { onStopTyping(); true }
+                            else -> false
+                        }
+                    }
+            )
+            if (query.isEmpty()) {
+                Text(
+                    "Type an app name…",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    } else {
+        Row(
+            modifier = rowModifier
+                .dpadFocusHighlight(RowShape)
+                .onFocusChanged { if (it.isFocused) onFocused() }
+                .focusRequester(rowRequester)
+                .clickable(onClick = onStartTyping)
+                .heightIn(min = 52.dp)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("⌕", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+            Text(
+                text = query.ifEmpty { "Search apps" },
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (query.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun ModeRow(mode: AppFilterMode, onClick: () -> Unit, onFocused: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp)
+            .dpadFocusHighlight(RowShape)
+            .onFocusChanged { if (it.isFocused) onFocused() }
+            .clickable(onClick = onClick)
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("Applies to", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(mode.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
+    )
+}
+
+private fun LazyListScope.appItems(
+    apps: List<InstalledApp>,
+    selectedPackages: Set<String>,
+    firstRequester: FocusRequester?,
+    onToggle: (String) -> Unit,
+    onFocused: () -> Unit
+) {
+    itemsIndexed(apps, key = { _, app -> app.packageName }) { index, app ->
+        val checked = app.packageName in selectedPackages
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp)
+                .dpadFocusHighlight(RowShape)
+                .onFocusChanged { if (it.isFocused) onFocused() }
+                .then(if (index == 0 && firstRequester != null) Modifier.focusRequester(firstRequester) else Modifier)
+                .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle(app.packageName) })
+                .heightIn(min = 52.dp)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Image(
+                bitmap = remember(app.icon) { app.icon.toBitmap().asImageBitmap() },
+                contentDescription = null,
+                modifier = Modifier.size(32.dp)
+            )
+            Text(
+                text = app.label,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Checkbox(checked = checked, onCheckedChange = null)
+        }
+    }
+}
+
+private fun InstalledApp.matches(query: String): Boolean =
+    label.contains(query, ignoreCase = true) || packageName.contains(query, ignoreCase = true)
 
 private val AppFilterMode.label: String
     get() = when (this) {
-        AppFilterMode.ALL_EXCEPT_SELECTED -> "All apps except selected"
-        AppFilterMode.ONLY_SELECTED -> "Only selected apps"
+        AppFilterMode.ALL_EXCEPT_SELECTED -> "All except selected"
+        AppFilterMode.ONLY_SELECTED -> "Only selected"
     }
 
-@Composable
-private fun AppFilterModeListItem(
-    mode: AppFilterMode,
-    description: String,
-    onModeChange: (AppFilterMode) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-
-    Box {
-        ListItem(
-            headlineContent = { Text("Filter mode") },
-            supportingContent = { Text(description) },
-            trailingContent = {
-                Text(
-                    text = mode.label,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            },
-            modifier = Modifier.clickable { expanded = true }
-        )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            AppFilterMode.entries.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(option.label) },
-                    onClick = {
-                        onModeChange(option)
-                        expanded = false
-                    }
-                )
-            }
-        }
+private val AppFilterMode.other: AppFilterMode
+    get() = when (this) {
+        AppFilterMode.ALL_EXCEPT_SELECTED -> AppFilterMode.ONLY_SELECTED
+        AppFilterMode.ONLY_SELECTED -> AppFilterMode.ALL_EXCEPT_SELECTED
     }
-}
