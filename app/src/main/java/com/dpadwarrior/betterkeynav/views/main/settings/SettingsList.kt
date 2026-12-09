@@ -329,15 +329,7 @@ private fun KeyBindingListItem(
     ListItem(
         headlineContent = { Text(label) },
         supportingContent = description?.let { { Text(it) } },
-        trailingContent = {
-            Text(
-                text = keyCode
-                    ?.let { AndroidKeyEvent.keyCodeToString(it).removePrefix("KEYCODE_") }
-                    ?: "Disabled",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        },
+        trailingContent = { KeyChip(keyCode) },
         modifier = Modifier.clickable { showDialog = true }
     )
 

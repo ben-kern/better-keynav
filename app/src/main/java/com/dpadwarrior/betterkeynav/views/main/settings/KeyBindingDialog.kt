@@ -82,16 +82,7 @@ fun KeyBindingDialog(
                         .padding(vertical = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = capturedKeyCode
-                            ?.let { AndroidKeyEvent.keyCodeToString(it).removePrefix("KEYCODE_") }
-                            ?: "—",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = if (capturedKeyCode != null)
-                            MaterialTheme.colorScheme.primary
-                        else
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    KeyChip(capturedKeyCode, textStyle = MaterialTheme.typography.headlineSmall)
                 }
             }
         },
