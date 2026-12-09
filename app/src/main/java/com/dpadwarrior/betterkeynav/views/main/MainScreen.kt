@@ -12,16 +12,23 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.dpadwarrior.betterkeynav.views.BetterKeyNavTheme
 import com.dpadwarrior.betterkeynav.views.main.settings.FocusStop
 import com.dpadwarrior.betterkeynav.views.main.settings.FocusStops
 import com.dpadwarrior.betterkeynav.views.main.settings.HelpStrip
+import com.dpadwarrior.betterkeynav.views.main.settings.SECTION_FIRST_STOPS
 import com.dpadwarrior.betterkeynav.views.main.settings.SettingRow
 import com.dpadwarrior.betterkeynav.views.main.settings.SettingsAction
 import com.dpadwarrior.betterkeynav.views.main.settings.SettingsList
@@ -38,10 +45,21 @@ fun MainScreen(
     settingsState: SettingsState,
     stops: FocusStops,
     onAction: (SettingsAction) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pendingFocus: FocusStop? = null,
+    onPendingFocusHandled: () -> Unit = {}
 ) {
+    LaunchedEffect(pendingFocus) {
+        val stop = pendingFocus ?: return@LaunchedEffect
+        // Wait a frame so rows composed in this same pass (e.g. right after the setup card
+        // went away) are attached before focus is requested.
+        withFrameNanos {}
+        if (!stops.request(stop)) stops.request(FocusStop.QUICK_JUMP_KEY)
+        onPendingFocusHandled()
+    }
+
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.onPreviewKeyEvent { event -> jumpToSection(event, stops) },
         topBar = { TopAppBar(title = { Text("BetterKeyNav") }) },
         bottomBar = { MainHelpStrip(serviceEnabled, settingsState.appEnabled, stops) }
     ) { innerPadding ->
@@ -95,6 +113,18 @@ private fun MainHelpStrip(serviceEnabled: Boolean, appEnabled: Boolean, stops: F
             else -> null
         }
     )
+}
+
+/**
+ * Number keys 1-5 move focus to the first row of that section. Goes by the typed character, so
+ * keyboards that need Alt (or Fn) for digits work too. Quick Jump hints never reach here: while
+ * a hint session is up the accessibility service consumes every key.
+ */
+private fun jumpToSection(event: KeyEvent, stops: FocusStops): Boolean {
+    if (event.type != KeyEventType.KeyDown) return false
+    val digit = event.nativeKeyEvent.unicodeChar.toChar().digitToIntOrNull() ?: return false
+    val stop = SECTION_FIRST_STOPS[digit] ?: return false
+    return stops.request(stop)
 }
 
 private fun Modifier.focusStop(stop: FocusStop, stops: FocusStops): Modifier =

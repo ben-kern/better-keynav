@@ -16,6 +16,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -26,6 +27,7 @@ import com.dpadwarrior.betterkeynav.accessibility.BetterKeyNavAccessibilityServi
 import com.dpadwarrior.betterkeynav.views.BetterKeyNavTheme
 import com.dpadwarrior.betterkeynav.views.main.settings.AppFilterFeature
 import com.dpadwarrior.betterkeynav.views.main.settings.AppFilterScreen
+import com.dpadwarrior.betterkeynav.views.main.settings.FocusStop
 import com.dpadwarrior.betterkeynav.views.main.settings.FocusStops
 import com.dpadwarrior.betterkeynav.views.main.settings.SettingsAction
 import com.dpadwarrior.betterkeynav.views.main.settings.SettingsViewModel
@@ -58,19 +60,40 @@ class MainView : ComponentActivity() {
                 var serviceEnabled by remember { mutableStateOf(false) }
                 var screen by remember { mutableStateOf(Screen.MAIN) }
                 val stops = remember { FocusStops() }
+                // Where focus should go next on the main screen; MainScreen moves it there and
+                // clears this. Set on resume and when coming back from a sub-screen.
+                var pendingFocus by remember { mutableStateOf<FocusStop?>(null) }
+                // Null until the first resume.
+                var wasServiceEnabled by remember { mutableStateOf<Boolean?>(null) }
+                var lastSetupStep by remember { mutableStateOf<FocusStop?>(null) }
+                val mainScreenState = rememberSaveableStateHolder()
                 val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
                 // Android 13+ can grey out the service toggle for apps installed from an APK file.
                 // Whether it did depends on how the installer worked, which we can't reliably
                 // tell, so every 13+ user sees the (conditionally worded) restricted settings step.
                 val showRestrictedSettingsStep = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
-                BackHandler(enabled = screen != Screen.MAIN) { screen = Screen.MAIN }
+                val leaveSubScreen = {
+                    screen = Screen.MAIN
+                    pendingFocus = stops.lastFocused
+                }
+                BackHandler(enabled = screen != Screen.MAIN, onBack = leaveSubScreen)
 
                 val lifecycleOwner = LocalLifecycleOwner.current
                 DisposableEffect(lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_RESUME) {
-                            serviceEnabled = isAccessibilityServiceEnabled(context)
+                            val enabled = isAccessibilityServiceEnabled(context)
+                            serviceEnabled = enabled
+                            if (screen == Screen.MAIN) {
+                                nextFocusOnResume(
+                                    serviceEnabled = enabled,
+                                    wasServiceEnabled = wasServiceEnabled,
+                                    showRestrictedSettingsStep = showRestrictedSettingsStep,
+                                    lastSetupStep = lastSetupStep
+                                )?.let { pendingFocus = it }
+                            }
+                            wasServiceEnabled = enabled
                         }
                     }
                     lifecycleOwner.lifecycle.addObserver(observer)
@@ -87,26 +110,37 @@ class MainView : ComponentActivity() {
                 val onAction: (SettingsAction) -> Unit = { action ->
                     when (action) {
                         is SettingsAction.OpenAppFilter -> screen = action.feature.screen
-                        SettingsAction.OpenAccessibilitySettings ->
+                        SettingsAction.OpenAccessibilitySettings -> {
+                            lastSetupStep = FocusStop.SETUP_ACCESSIBILITY
                             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                        SettingsAction.OpenAppInfo -> startActivity(
-                            Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.fromParts("package", packageName, null)
+                        }
+                        SettingsAction.OpenAppInfo -> {
+                            lastSetupStep = FocusStop.SETUP_APP_INFO
+                            startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", packageName, null)
+                                )
                             )
-                        )
+                        }
                         else -> settingsViewModel.onAction(action)
                     }
                 }
 
                 when (val current = screen) {
-                    Screen.MAIN -> MainScreen(
-                        serviceEnabled = serviceEnabled,
-                        showRestrictedSettingsStep = showRestrictedSettingsStep,
-                        settingsState = settingsState,
-                        stops = stops,
-                        onAction = onAction
-                    )
+                    // The state holder keeps MainScreen's scroll position while a sub-screen
+                    // replaces it.
+                    Screen.MAIN -> mainScreenState.SaveableStateProvider(Screen.MAIN.name) {
+                        MainScreen(
+                            serviceEnabled = serviceEnabled,
+                            showRestrictedSettingsStep = showRestrictedSettingsStep,
+                            settingsState = settingsState,
+                            stops = stops,
+                            onAction = onAction,
+                            pendingFocus = pendingFocus,
+                            onPendingFocusHandled = { pendingFocus = null }
+                        )
+                    }
                     else -> {
                         val feature = checkNotNull(current.feature)
                         AppFilterScreen(
@@ -116,13 +150,33 @@ class MainView : ComponentActivity() {
                             selectedPackages = settingsState.appFilterApps(feature),
                             onAction = onAction,
                             loadInstalledApps = settingsViewModel::loadInstalledApps,
-                            onBack = { screen = Screen.MAIN }
+                            onBack = leaveSubScreen
                         )
                     }
                 }
             }
         }
     }
+}
+
+/**
+ * Where focus should go when the activity resumes on the main screen, or null to leave it alone.
+ * While the service is off that's the setup card's next useful button: on Android 13+, step 2
+ * after a trip to App info, and step 1 (Allow restricted settings) after Accessibility settings,
+ * since coming back with the service still off usually means its toggle was greyed out. Once the
+ * service is on, it's the first setting - on launch or right after the user turned it on - and
+ * never the master switch, where one stray Select would turn everything off.
+ */
+private fun nextFocusOnResume(
+    serviceEnabled: Boolean,
+    wasServiceEnabled: Boolean?,
+    showRestrictedSettingsStep: Boolean,
+    lastSetupStep: FocusStop?
+): FocusStop? = when {
+    serviceEnabled -> FocusStop.QUICK_JUMP_KEY.takeIf { wasServiceEnabled != true }
+    !showRestrictedSettingsStep -> FocusStop.SETUP_ACCESSIBILITY
+    lastSetupStep == FocusStop.SETUP_APP_INFO -> FocusStop.SETUP_ACCESSIBILITY
+    else -> FocusStop.SETUP_APP_INFO
 }
 
 private fun isAccessibilityServiceEnabled(context: Context): Boolean {
