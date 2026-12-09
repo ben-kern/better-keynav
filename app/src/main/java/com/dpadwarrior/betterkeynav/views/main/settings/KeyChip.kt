@@ -18,8 +18,9 @@ import androidx.compose.ui.unit.dp
 import com.dpadwarrior.betterkeynav.views.BetterKeyNavTheme
 
 /**
- * A bound key drawn as a small outlined keycap ("Alt", "M"), or "—" when nothing is bound.
- * [warning] outlines it in the error color, for a key that's also bound to something else.
+ * A bound key drawn as a small outlined keycap ("Alt", "M"), or plain "Not set" text with no
+ * keycap when nothing is bound (a "—" in a keycap read as the minus key). [warning] outlines it
+ * in the error color, for a key that's also bound to something else.
  */
 @Composable
 fun KeyChip(
@@ -28,20 +29,26 @@ fun KeyChip(
     warning: Boolean = false,
     textStyle: TextStyle = MaterialTheme.typography.labelLarge
 ) {
-    val color = when {
-        warning -> MaterialTheme.colorScheme.error
-        keyCode == null -> MaterialTheme.colorScheme.onSurfaceVariant
-        else -> MaterialTheme.colorScheme.onSurface
+    if (keyCode == null) {
+        Text(
+            text = "Not set",
+            style = textStyle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            modifier = modifier
+        )
+        return
     }
+    val color = if (warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     Box(
         modifier = modifier
             .defaultMinSize(minWidth = 36.dp)
-            .border(1.dp, color.copy(alpha = if (keyCode == null) 0.4f else 0.8f), RoundedCornerShape(6.dp))
+            .border(1.dp, color.copy(alpha = 0.8f), RoundedCornerShape(6.dp))
             .padding(horizontal = 8.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = (if (warning) "⚠ " else "") + (keyCode?.let { KeyNames.of(it) } ?: "—"),
+            text = (if (warning) "⚠ " else "") + KeyNames.of(keyCode),
             style = textStyle,
             color = color,
             maxLines = 1
