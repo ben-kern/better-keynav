@@ -2,6 +2,8 @@ package com.dpadwarrior.betterkeynav.views.main
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.TextUtils
@@ -39,6 +41,10 @@ class MainView : ComponentActivity() {
                 var serviceEnabled by remember { mutableStateOf(false) }
                 var screen by remember { mutableStateOf(Screen.MAIN) }
                 val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
+                // Android 13+ can grey out the service toggle for apps installed from an APK file.
+                // Whether it did depends on how the installer worked, which we can't reliably
+                // tell, so every 13+ user sees the (conditionally worded) restricted settings step.
+                val showRestrictedSettingsStep = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
                 BackHandler(enabled = screen != Screen.MAIN) { screen = Screen.MAIN }
 
@@ -63,7 +69,16 @@ class MainView : ComponentActivity() {
                 when (screen) {
                     Screen.MAIN -> MainScreen(
                         serviceEnabled = serviceEnabled,
+                        showRestrictedSettingsStep = showRestrictedSettingsStep,
                         onEnableClick = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                        onOpenAppInfoClick = {
+                            startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", packageName, null)
+                                )
+                            )
+                        },
                         settingsState = settingsState,
                         onAppEnabledToggle = settingsViewModel::setAppEnabled,
                         onJumpToFirstChange = settingsViewModel::setJumpToFirst,

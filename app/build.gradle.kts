@@ -22,7 +22,7 @@ val hasReleaseSigning = listOf(
 android {
     namespace = "com.dpadwarrior.betterkeynav"
     compileSdk {
-        version = release(36)
+        version = release(37)
     }
 
     signingConfigs {

@@ -40,3 +40,5 @@ build/
 # Signing
 *.keystore
 *.jks
+# Device screenshots taken while testing
+.screenshots/
