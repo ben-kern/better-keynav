@@ -25,6 +25,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dpadwarrior.betterkeynav.views.dpadFocusHighlight
@@ -41,6 +43,9 @@ private const val DIMMED_ALPHA = 0.45f
  *
  * With [checked] set the row is a switch: Select anywhere on it toggles, and the [Switch] itself
  * is drawn but not separately focusable.
+ *
+ * A row that isn't [enabled] is dimmed and ignores Select, but stays focusable so the D-pad can
+ * still land on it and the help strip can say why it's off.
  */
 @Composable
 fun SettingRow(
@@ -53,15 +58,16 @@ fun SettingRow(
     summary: String? = null,
     checked: Boolean? = null,
     dimmed: Boolean = false,
+    enabled: Boolean = true,
     trailing: @Composable () -> Unit = {}
 ) {
     SideEffect { stops.setHelp(stop, help) }
 
     val action = if (checked != null) {
-        Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = { onClick() })
+        Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = { if (enabled) onClick() })
     } else {
-        Modifier.clickable(onClick = onClick)
-    }
+        Modifier.clickable { if (enabled) onClick() }
+    }.semantics { if (!enabled) disabled() }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -72,7 +78,7 @@ fun SettingRow(
             .then(action)
             .heightIn(min = 52.dp)
             .padding(horizontal = 12.dp, vertical = 6.dp)
-            .alpha(if (dimmed) DIMMED_ALPHA else 1f),
+            .alpha(if (dimmed || !enabled) DIMMED_ALPHA else 1f),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -94,7 +100,7 @@ fun SettingRow(
             }
         }
         if (checked != null) {
-            Switch(checked = checked, onCheckedChange = null)
+            Switch(checked = checked, onCheckedChange = null, enabled = enabled)
         } else {
             trailing()
         }

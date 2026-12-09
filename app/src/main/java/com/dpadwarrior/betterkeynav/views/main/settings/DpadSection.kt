@@ -17,14 +17,24 @@ fun DpadSection(
     onEdit: (KeyBindingTarget) -> Unit,
     dimmed: Boolean
 ) {
+    // Remapping injects keys through Shizuku, so the switch does nothing until it's ready.
+    val shizukuReady = state.shizukuState == ShizukuState.READY
     SettingRow(
         stop = FocusStop.DPAD_MODE,
         stops = stops,
         title = "Remap keys to D-pad",
-        help = StopHelp("Turns the keys below into D-pad keys. Off keeps them saved."),
+        help = StopHelp(
+            when (state.shizukuState) {
+                ShizukuState.READY -> "Turns the keys below into D-pad keys. Off keeps them saved."
+                ShizukuState.CONNECTING -> "Available once the Shizuku key service below is running."
+                ShizukuState.NEEDS_PERMISSION -> "Unavailable until you grant Shizuku access below."
+                ShizukuState.UNAVAILABLE -> "Unavailable until Shizuku is installed and running."
+            }
+        ),
         checked = state.dpadModeEnabled,
         onClick = { onAction(SettingsAction.SetDpadMode(!state.dpadModeEnabled)) },
-        dimmed = dimmed
+        dimmed = dimmed,
+        enabled = shizukuReady
     )
     when (state.shizukuState) {
         ShizukuState.CONNECTING -> {
