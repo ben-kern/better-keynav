@@ -5,12 +5,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,8 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,6 +28,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -54,7 +50,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -153,62 +148,65 @@ fun AppFilterScreen(
             )
         }
     ) { innerPadding ->
-        LazyColumn(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
-            item(key = "search") {
-                SearchRow(
-                    query = query,
-                    typing = typing,
-                    onQueryChange = { query = it },
-                    onStartTyping = { typing = true; pendingFocus = fieldRequester },
-                    onStopTyping = { stopTyping() },
-                    onDownFromField = { stopTyping(then = firstResultRequester) },
-                    rowRequester = searchRequester,
-                    fieldRequester = fieldRequester,
-                    onFocused = { focus = FilterFocus.SEARCH }
-                )
-            }
-            if (!searching) {
-                item(key = "mode") {
-                    ModeRow(
-                        mode = mode,
-                        description = modeDescription,
-                        onClick = {
-                            onAction(SettingsAction.SetAppFilterMode(feature, mode.other))
-                        },
-                        onFocused = { focus = FilterFocus.MODE }
+        // Same library focus ring as the settings rows - see ListFocusRing.
+        ListFocusRing {
+            LazyColumn(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
+                item(key = "search") {
+                    SearchRow(
+                        query = query,
+                        typing = typing,
+                        onQueryChange = { query = it },
+                        onStartTyping = { typing = true; pendingFocus = fieldRequester },
+                        onStopTyping = { stopTyping() },
+                        onDownFromField = { stopTyping(then = firstResultRequester) },
+                        rowRequester = searchRequester,
+                        fieldRequester = fieldRequester,
+                        onFocused = { focus = FilterFocus.SEARCH }
                     )
                 }
-            }
-
-            val currentApps = apps
-            if (currentApps == null) {
-                item(key = "loading") {
-                    Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                if (!searching) {
+                    item(key = "mode") {
+                        ModeRow(
+                            mode = mode,
+                            description = modeDescription,
+                            onClick = {
+                                onAction(SettingsAction.SetAppFilterMode(feature, mode.other))
+                            },
+                            onFocused = { focus = FilterFocus.MODE }
+                        )
                     }
                 }
-                return@LazyColumn
-            }
 
-            val onAppFocused = { focus = FilterFocus.APP }
-            if (searching) {
-                val results = currentApps
-                    .filter { it.matches(query) }
-                    .sortedBy { it.packageName !in pinnedSelection }
-                if (results.isEmpty()) {
-                    item(key = "empty") { SectionLabel("No apps match \"$query\"") }
+                val currentApps = apps
+                if (currentApps == null) {
+                    item(key = "loading") {
+                        Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                    return@LazyColumn
                 }
-                appItems(results, selectedPackages, firstResultRequester, toggle, onAppFocused)
-            } else {
-                val (selectedFirst, others) = currentApps.partition { it.packageName in pinnedSelection }
-                if (selectedFirst.isNotEmpty()) {
-                    // Counts the rows listed below it (the pinned selection), not the live one.
-                    item(key = "selected-header") { SectionLabel("Selected (${selectedFirst.size})") }
-                    appItems(selectedFirst, selectedPackages, firstResultRequester, toggle, onAppFocused)
-                    item(key = "all-header") { SectionLabel("All apps") }
-                    appItems(others, selectedPackages, null, toggle, onAppFocused)
+
+                val onAppFocused = { focus = FilterFocus.APP }
+                if (searching) {
+                    val results = currentApps
+                        .filter { it.matches(query) }
+                        .sortedBy { it.packageName !in pinnedSelection }
+                    if (results.isEmpty()) {
+                        item(key = "empty") { SectionLabel("No apps match \"$query\"") }
+                    }
+                    appItems(results, selectedPackages, firstResultRequester, toggle, onAppFocused)
                 } else {
-                    appItems(others, selectedPackages, firstResultRequester, toggle, onAppFocused)
+                    val (selectedFirst, others) = currentApps.partition { it.packageName in pinnedSelection }
+                    if (selectedFirst.isNotEmpty()) {
+                        // Counts the rows listed below it (the pinned selection), not the live one.
+                        item(key = "selected-header") { SectionLabel("Selected (${selectedFirst.size})") }
+                        appItems(selectedFirst, selectedPackages, firstResultRequester, toggle, onAppFocused)
+                        item(key = "all-header") { SectionLabel("All apps") }
+                        appItems(others, selectedPackages, null, toggle, onAppFocused)
+                    } else {
+                        appItems(others, selectedPackages, firstResultRequester, toggle, onAppFocused)
+                    }
                 }
             }
         }
@@ -221,6 +219,7 @@ fun AppFilterScreen(
  * the field goes to the first result, but the help doesn't promise it: an on-screen keyboard
  * swallows Down, and a remapped Down types its letter in Input mode.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SearchRow(
     query: String,
@@ -234,7 +233,6 @@ private fun SearchRow(
     onFocused: () -> Unit
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
-    var focused by remember { mutableStateOf(false) }
     val shapes = groupedRowShapes(0, 1)
     val rowModifier = Modifier
         .fillMaxWidth()
@@ -285,29 +283,21 @@ private fun SearchRow(
             SearchHint("Back to stop typing, then Down for results")
         }
     } else {
-        Row(
+        SegmentedListItem(
+            onClick = onStartTyping,
+            shapes = shapes,
             modifier = rowModifier
-                .settingsRowContainer(shapes)
-                .onFocusChanged {
-                    focused = it.isFocused
-                    if (it.isFocused) onFocused()
-                }
-                .focusRequester(rowRequester)
-                .clickable(onClick = onStartTyping)
-                .heightIn(min = 56.dp)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                .onFocusChanged { if (it.isFocused) onFocused() }
+                .focusRequester(rowRequester),
+            leadingContent = {
+                Text("⌕", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+            },
+            supportingContent = {
+                Text(if (query.isEmpty()) "Select to type an app name" else "Select to edit · Back clears it")
+            },
+            colors = groupedRowColors()
         ) {
-            Text("⌕", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-            Column {
-                RowTitle(query.ifEmpty { "Search apps" }, emphasized = focused)
-                Text(
-                    text = if (query.isEmpty()) "Select to type an app name" else "Select to edit · Back clears it",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Text(query.ifEmpty { "Search apps" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -322,29 +312,23 @@ private fun SearchHint(text: String) {
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ModeRow(mode: AppFilterMode, description: String, onClick: () -> Unit, onFocused: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Row(
+    SegmentedListItem(
+        onClick = onClick,
+        shapes = groupedRowShapes(0, 1),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
-            .settingsRowContainer(groupedRowShapes(0, 1))
-            .onFocusChanged {
-                focused = it.isFocused
-                if (it.isFocused) onFocused()
-            }
-            .clickable(onClick = onClick)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+            .onFocusChanged { if (it.isFocused) onFocused() },
+        supportingContent = { Text(description) },
+        trailingContent = {
+            Text(mode.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        },
+        colors = groupedRowColors()
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            RowTitle("Applies to", emphasized = focused)
-            Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Text(mode.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text("Applies to")
     }
 }
 
@@ -359,6 +343,7 @@ private fun SectionLabel(text: String) {
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun LazyListScope.appItems(
     apps: List<InstalledApp>,
     selectedPackages: Set<String>,
@@ -368,30 +353,26 @@ private fun LazyListScope.appItems(
 ) {
     itemsIndexed(apps, key = { _, app -> app.packageName }) { index, app ->
         val checked = app.packageName in selectedPackages
-        var focused by remember { mutableStateOf(false) }
-        Row(
+        SegmentedListItem(
+            checked = checked,
+            onCheckedChange = { onToggle(app.packageName) },
+            shapes = groupedRowShapes(index, apps.size),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 16.dp, end = 16.dp, bottom = RowGap)
-                .settingsRowContainer(groupedRowShapes(index, apps.size))
-                .onFocusChanged {
-                    focused = it.isFocused
-                    if (it.isFocused) onFocused()
-                }
-                .then(if (index == 0 && firstRequester != null) Modifier.focusRequester(firstRequester) else Modifier)
-                .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onToggle(app.packageName) })
-                .heightIn(min = 56.dp)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                .onFocusChanged { if (it.isFocused) onFocused() }
+                .then(if (index == 0 && firstRequester != null) Modifier.focusRequester(firstRequester) else Modifier),
+            leadingContent = {
+                Image(
+                    bitmap = remember(app.icon) { app.icon.toBitmap().asImageBitmap() },
+                    contentDescription = null,
+                    modifier = Modifier.size(32.dp)
+                )
+            },
+            trailingContent = { Checkbox(checked = checked, onCheckedChange = null) },
+            colors = groupedRowColors()
         ) {
-            Image(
-                bitmap = remember(app.icon) { app.icon.toBitmap().asImageBitmap() },
-                contentDescription = null,
-                modifier = Modifier.size(32.dp)
-            )
-            RowTitle(app.label, emphasized = focused, modifier = Modifier.weight(1f))
-            Checkbox(checked = checked, onCheckedChange = null)
+            Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

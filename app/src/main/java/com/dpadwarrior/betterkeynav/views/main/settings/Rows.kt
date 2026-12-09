@@ -1,98 +1,111 @@
 package com.dpadwarrior.betterkeynav.views.main.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.LocalRippleThemeConfiguration
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RippleDefaults
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dpadwarrior.betterkeynav.R
-import com.dpadwarrior.betterkeynav.views.dpadFocusContainer
 
 /** Alpha for rows below a paused master switch: still editable, visibly not in effect. */
 private const val DIMMED_ALPHA = 0.45f
-
-/**
- * What a focused row morphs to: rounder than any resting corner in a group (whose outer corners
- * are the group's large radius and inner corners small), so focus reads as a shape change too.
- */
-private val FocusedRowShape = RoundedCornerShape(28.dp)
 
 /** The shapes of the row being composed, from its position in its [SettingsSection]. */
 private val LocalRowShapes = compositionLocalOf<ListItemShapes?> { null }
 
 /**
- * A grouped-list row container (Android 16 Settings style): a neutral surfaceContainer tile whose
- * corners follow its place in the group ([shapes]), plus the shared D-pad focus treatment
- * ([dpadFocusContainer]) morphing to [FocusedRowShape]. Used by every row on the settings and app
- * filter screens.
+ * Shapes for row [index] of a group of [count] rows: large corners only at the group's ends.
+ * A checked (switch or checkbox) row keeps its resting shape - the control already shows the
+ * state, and the library's rounder selected shape looks too much like focus.
  */
-@Composable
-fun Modifier.settingsRowContainer(shapes: ListItemShapes = currentRowShapes()): Modifier =
-    dpadFocusContainer(
-        restShape = shapes.shape,
-        focusedShape = FocusedRowShape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer
-    )
-
-/** Shapes for row [index] of a group of [count] rows. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun groupedRowShapes(index: Int, count: Int): ListItemShapes = ListItemDefaults.segmentedShapes(index, count)
+fun groupedRowShapes(index: Int, count: Int): ListItemShapes {
+    val shapes = ListItemDefaults.segmentedShapes(index, count)
+    return remember(shapes) { shapes.copy(selectedShape = shapes.shape) }
+}
 
+/**
+ * Colors for a grouped row. The tiles sit on surfaceContainer (the segmented default is the same
+ * surface as the screen, so the group wouldn't show), and checked rows keep the same neutral
+ * colors so only the focused row stands out. [dimmed] fades the text for rows below a paused
+ * master switch, which stay enabled and editable.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun currentRowShapes(): ListItemShapes = LocalRowShapes.current ?: groupedRowShapes(0, 1)
+fun groupedRowColors(dimmed: Boolean = false): ListItemColors {
+    val scheme = MaterialTheme.colorScheme
+    val alpha = if (dimmed) DIMMED_ALPHA else 1f
+    return ListItemDefaults.segmentedColors(
+        containerColor = scheme.surfaceContainer,
+        contentColor = scheme.onSurface.copy(alpha = alpha),
+        supportingContentColor = scheme.onSurfaceVariant.copy(alpha = alpha),
+        leadingContentColor = scheme.onSurfaceVariant.copy(alpha = alpha),
+        trailingContentColor = scheme.onSurfaceVariant.copy(alpha = alpha),
+        disabledContainerColor = scheme.surfaceContainer,
+        selectedContainerColor = scheme.surfaceContainer,
+        selectedContentColor = scheme.onSurface.copy(alpha = alpha),
+        selectedSupportingContentColor = scheme.onSurfaceVariant.copy(alpha = alpha),
+        selectedLeadingContentColor = scheme.onSurfaceVariant.copy(alpha = alpha),
+        selectedTrailingContentColor = scheme.onSurfaceVariant.copy(alpha = alpha)
+    )
+}
+
+/**
+ * Turns on Material 3's inset focus ring (RippleDefaults.InsetFocusRingThemeConfiguration) for
+ * the list rows in [content]. SegmentedListItem's default focus indication is a ~10% state layer
+ * plus a slightly rounder shape, which is too faint to follow on the Titan 2's screen; the ring
+ * is the library's own stronger indicator (2dp secondary + 3dp onSecondary strokes on the row's
+ * focused shape), not a custom overlay.
+ */
+@Composable
+fun ListFocusRing(content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalRippleThemeConfiguration provides RippleDefaults.InsetFocusRingThemeConfiguration,
+        content = content
+    )
+}
 
 /** Spacing between the rows of a group. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 val RowGap = ListItemDefaults.SegmentedGap
 
 /**
- * One settings row = exactly one D-pad focus stop. Title, then an optional [description] and
- * [warning] under it on the left; [trailing] (a key, switch or value) on the right. The focused
- * row's title goes one weight heavier; the heavier version's width is reserved, so the title
- * never reflows.
+ * One settings row = exactly one D-pad focus stop, built on Material 3 Expressive's
+ * [SegmentedListItem], whose own focused shape, state layer and colors show focus. Title, then an
+ * optional [description] and [warning] under it; [trailing] (a key or value) on the right.
  *
- * With [checked] set the row is a switch: Select anywhere on it toggles, and the [Switch] itself
- * is drawn (with a check or close icon, so its state doesn't rely on color) but not separately
- * focusable.
- *
- * A row that isn't [enabled] is dimmed and ignores Select, but stays focusable so the D-pad can
- * still land on it and its description can say why it's off.
+ * With [checked] set the row uses the toggleable overload: Select anywhere on it toggles, and the
+ * [Switch] (with a check or close icon, so its state doesn't rely on color) is drawn but not
+ * separately focusable. A row that isn't [enabled] uses the library's disabled state, which also
+ * takes it out of the D-pad order; its description says why.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingRow(
     stop: FocusStop,
@@ -107,75 +120,62 @@ fun SettingRow(
     enabled: Boolean = true,
     trailing: @Composable () -> Unit = {}
 ) {
-    var focused by remember { mutableStateOf(false) }
-    val action = if (checked != null) {
-        Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = { if (enabled) onClick() })
+    val shapes = LocalRowShapes.current ?: groupedRowShapes(0, 1)
+    val colors = groupedRowColors(dimmed)
+    val rowModifier = modifier
+        .fillMaxWidth()
+        .onFocusChanged { stops.onFocusChanged(stop, it.isFocused) }
+        .focusRequester(stops.requester(stop))
+    val supporting: (@Composable () -> Unit)? = if (description != null || warning != null) {
+        {
+            Column {
+                if (description != null) Text(description)
+                if (warning != null) WarningText(warning)
+            }
+        }
     } else {
-        Modifier.clickable { if (enabled) onClick() }
-    }.semantics { if (!enabled) disabled() }
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .settingsRowContainer()
-            .onFocusChanged {
-                focused = it.isFocused
-                stops.onFocusChanged(stop, it.isFocused)
-            }
-            .focusRequester(stops.requester(stop))
-            .then(action)
-            .heightIn(min = 56.dp)
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-            .alpha(if (dimmed || !enabled) DIMMED_ALPHA else 1f),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            RowTitle(title, emphasized = focused)
-            if (description != null) {
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (warning != null) WarningText(warning)
-        }
-        if (checked != null) {
-            Switch(
-                checked = checked,
-                onCheckedChange = null,
-                enabled = enabled,
-                thumbContent = {
-                    Icon(
-                        painter = painterResource(if (checked) R.drawable.ic_check else R.drawable.ic_close),
-                        contentDescription = null,
-                        modifier = Modifier.size(SwitchDefaults.IconSize)
-                    )
-                }
-            )
-        } else {
-            trailing()
-        }
+        null
     }
-}
-
-/**
- * A row title that goes heavier while [emphasized]. An invisible copy in the heavier weight
- * reserves its width, so the switch never reflows or re-ellipsizes the title. SemiBold rather
- * than bodyLargeEmphasized's Medium: on the Titan 2's system font Medium renders like Regular.
- */
-@Composable
-fun RowTitle(text: String, emphasized: Boolean, modifier: Modifier = Modifier) {
-    val regular = MaterialTheme.typography.bodyLarge
-    val heavy = regular.copy(fontWeight = FontWeight.SemiBold)
-    Box(modifier = modifier) {
-        Text(text = text, style = heavy, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(0f))
-        Text(
-            text = text,
-            style = if (emphasized) heavy else regular,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+    val trailingAlpha = if (dimmed) Modifier.alpha(DIMMED_ALPHA) else Modifier
+    if (checked != null) {
+        SegmentedListItem(
+            checked = checked,
+            onCheckedChange = { onClick() },
+            shapes = shapes,
+            modifier = rowModifier,
+            enabled = enabled,
+            supportingContent = supporting,
+            trailingContent = {
+                Switch(
+                    checked = checked,
+                    onCheckedChange = null,
+                    enabled = enabled,
+                    modifier = trailingAlpha,
+                    thumbContent = {
+                        Icon(
+                            painter = painterResource(if (checked) R.drawable.ic_check else R.drawable.ic_close),
+                            contentDescription = null,
+                            modifier = Modifier.size(SwitchDefaults.IconSize)
+                        )
+                    }
+                )
+            },
+            colors = colors
+        ) {
+            Text(title)
+        }
+    } else {
+        SegmentedListItem(
+            onClick = onClick,
+            shapes = shapes,
+            modifier = rowModifier,
+            enabled = enabled,
+            supportingContent = supporting,
+            trailingContent = { Box(trailingAlpha) { trailing() } },
+            colors = colors
+        ) {
+            Text(title)
+        }
     }
 }
 
@@ -276,8 +276,10 @@ fun SettingsSection(
             modifier = Modifier.padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(RowGap)
         ) {
-            rows.forEachIndexed { index, row ->
-                CompositionLocalProvider(LocalRowShapes provides groupedRowShapes(index, rows.size)) { row() }
+            ListFocusRing {
+                rows.forEachIndexed { index, row ->
+                    CompositionLocalProvider(LocalRowShapes provides groupedRowShapes(index, rows.size)) { row() }
+                }
             }
         }
     }
