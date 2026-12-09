@@ -35,26 +35,7 @@ import com.dpadwarrior.betterkeynav.views.dpadFocusHighlight
 @Composable
 fun SettingsList(
     state: SettingsState,
-    onAppEnabledToggle: (Boolean) -> Unit,
-    onJumpToFirstChange: (Int?) -> Unit,
-    onJumpToLastChange: (Int?) -> Unit,
-    onQuickJumpChange: (Int?) -> Unit,
-    onQuickJumpHintStyleChange: (QuickJumpHintStyle) -> Unit,
-    onClickModifierKeyChange: (Int?) -> Unit,
-    onTouchLockKeyChange: (Int?) -> Unit,
-    onNavigateToTouchLockAppFilter: () -> Unit,
-    onFocusHighlightToggle: (Boolean) -> Unit,
-    onNavigateToFocusHighlightAppFilter: () -> Unit,
-    onScrollTallFocusToggle: (Boolean) -> Unit,
-    onDpadUpChange: (Int?) -> Unit,
-    onDpadDownChange: (Int?) -> Unit,
-    onDpadLeftChange: (Int?) -> Unit,
-    onDpadRightChange: (Int?) -> Unit,
-    onDpadSelectChange: (Int?) -> Unit,
-    onDpadModeToggle: (Boolean) -> Unit,
-    onOpenNotificationsChange: (Int?) -> Unit,
-    onOpenQuickSettingsChange: (Int?) -> Unit,
-    onRequestShizukuPermission: () -> Unit
+    onAction: (SettingsAction) -> Unit
 ) {
     Column {
         ListItem(
@@ -63,7 +44,7 @@ fun SettingsList(
             trailingContent = {
                 Switch(
                     checked = state.appEnabled,
-                    onCheckedChange = onAppEnabledToggle,
+                    onCheckedChange = { onAction(SettingsAction.SetAppEnabled(it)) },
                     modifier = Modifier.dpadFocusHighlight()
                 )
             }
@@ -71,8 +52,8 @@ fun SettingsList(
         HorizontalDivider()
         FocusHighlightListItem(
             enabled = state.focusHighlightEnabled,
-            onToggle = onFocusHighlightToggle,
-            onNavigate = onNavigateToFocusHighlightAppFilter
+            onToggle = { onAction(SettingsAction.SetFocusHighlight(it)) },
+            onNavigate = { onAction(SettingsAction.OpenAppFilter(AppFilterFeature.FOCUS_HIGHLIGHT)) }
         )
         HorizontalDivider()
         ListItem(
@@ -86,7 +67,7 @@ fun SettingsList(
             trailingContent = {
                 Switch(
                     checked = state.scrollTallFocusEnabled,
-                    onCheckedChange = onScrollTallFocusToggle,
+                    onCheckedChange = { onAction(SettingsAction.SetScrollTallFocus(it)) },
                     modifier = Modifier.dpadFocusHighlight()
                 )
             }
@@ -101,13 +82,13 @@ fun SettingsList(
         KeyBindingListItem(
             label = "Jump to first element",
             keyCode = state.jumpToFirst,
-            onChange = onJumpToFirstChange
+            onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.JUMP_TO_FIRST, it)) }
         )
         HorizontalDivider()
         KeyBindingListItem(
             label = "Jump to last element",
             keyCode = state.jumpToLast,
-            onChange = onJumpToLastChange
+            onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.JUMP_TO_LAST, it)) }
         )
         HorizontalDivider()
         KeyBindingListItem(
@@ -115,14 +96,14 @@ fun SettingsList(
             description = "Labels every focusable or clickable element on screen - type its key " +
                 "to jump straight to it",
             keyCode = state.quickJump,
-            onChange = onQuickJumpChange
+            onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.QUICK_JUMP, it)) }
         )
         HorizontalDivider()
         KeyBindingListItem(
             label = "Click mode modifier",
             description = clickModifierDescription(state.clickModifierKeyCode, state.quickJumpHintStyle),
             keyCode = state.clickModifierKeyCode,
-            onChange = onClickModifierKeyChange
+            onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.CLICK_MODIFIER, it)) }
         )
         HorizontalDivider()
         KeyBindingListItem(
@@ -130,7 +111,7 @@ fun SettingsList(
             description = "Long-press this key to block or unblock the touchscreen. A short " +
                 "press still does what the key normally does",
             keyCode = state.touchLockKeyCode,
-            onChange = onTouchLockKeyChange
+            onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.TOUCH_LOCK, it)) }
         )
         HorizontalDivider()
         ListItem(
@@ -138,12 +119,12 @@ fun SettingsList(
             supportingContent = {
                 Text(appFilterSummary(state.touchLockAppFilterMode, state.touchLockAppList.size))
             },
-            modifier = Modifier.clickable(onClick = onNavigateToTouchLockAppFilter)
+            modifier = Modifier.clickable { onAction(SettingsAction.OpenAppFilter(AppFilterFeature.TOUCH_LOCK)) }
         )
         HorizontalDivider()
         QuickJumpHintStyleListItem(
             style = state.quickJumpHintStyle,
-            onChange = onQuickJumpHintStyleChange
+            onChange = { onAction(SettingsAction.SetHintStyle(it)) }
         )
         HorizontalDivider()
         Text(
@@ -158,7 +139,7 @@ fun SettingsList(
             trailingContent = {
                 Switch(
                     checked = state.dpadModeEnabled,
-                    onCheckedChange = onDpadModeToggle,
+                    onCheckedChange = { onAction(SettingsAction.SetDpadMode(it)) },
                     modifier = Modifier.dpadFocusHighlight()
                 )
             }
@@ -182,31 +163,31 @@ fun SettingsList(
             KeyBindingListItem(
                 label = "Map key to D-pad Up",
                 keyCode = state.dpadUp,
-                onChange = onDpadUpChange
+                onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.DPAD_UP, it)) }
             )
             HorizontalDivider()
             KeyBindingListItem(
                 label = "Map key to D-pad Down",
                 keyCode = state.dpadDown,
-                onChange = onDpadDownChange
+                onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.DPAD_DOWN, it)) }
             )
             HorizontalDivider()
             KeyBindingListItem(
                 label = "Map key to D-pad Left",
                 keyCode = state.dpadLeft,
-                onChange = onDpadLeftChange
+                onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.DPAD_LEFT, it)) }
             )
             HorizontalDivider()
             KeyBindingListItem(
                 label = "Map key to D-pad Right",
                 keyCode = state.dpadRight,
-                onChange = onDpadRightChange
+                onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.DPAD_RIGHT, it)) }
             )
             HorizontalDivider()
             KeyBindingListItem(
                 label = "Map key to D-pad Select",
                 keyCode = state.dpadSelect,
-                onChange = onDpadSelectChange
+                onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.DPAD_SELECT, it)) }
             )
             HorizontalDivider()
         } else {
@@ -223,7 +204,7 @@ fun SettingsList(
                 },
                 trailingContent = {
                     if (state.shizukuState == ShizukuState.NEEDS_PERMISSION) {
-                        TextButton(onClick = onRequestShizukuPermission) { Text("Grant") }
+                        TextButton(onClick = { onAction(SettingsAction.RequestShizukuPermission) }) { Text("Grant") }
                     }
                 }
             )
@@ -238,13 +219,13 @@ fun SettingsList(
         KeyBindingListItem(
             label = "Open notifications",
             keyCode = state.openNotifications,
-            onChange = onOpenNotificationsChange
+            onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.OPEN_NOTIFICATIONS, it)) }
         )
         HorizontalDivider()
         KeyBindingListItem(
             label = "Open quick settings",
             keyCode = state.openQuickSettings,
-            onChange = onOpenQuickSettingsChange
+            onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.OPEN_QUICK_SETTINGS, it)) }
         )
         HorizontalDivider()
     }
@@ -256,26 +237,7 @@ private fun SettingsListPreviewDisabled() {
     BetterKeyNavTheme {
         SettingsList(
             state = SettingsState(),
-            onAppEnabledToggle = {},
-            onJumpToFirstChange = {},
-            onJumpToLastChange = {},
-            onQuickJumpChange = {},
-            onQuickJumpHintStyleChange = {},
-            onClickModifierKeyChange = {},
-            onTouchLockKeyChange = {},
-            onNavigateToTouchLockAppFilter = {},
-            onFocusHighlightToggle = {},
-            onNavigateToFocusHighlightAppFilter = {},
-            onScrollTallFocusToggle = {},
-            onDpadUpChange = {},
-            onDpadDownChange = {},
-            onDpadLeftChange = {},
-            onDpadRightChange = {},
-            onDpadSelectChange = {},
-            onDpadModeToggle = {},
-            onOpenNotificationsChange = {},
-            onOpenQuickSettingsChange = {},
-            onRequestShizukuPermission = {}
+            onAction = {}
         )
     }
 }
@@ -297,26 +259,7 @@ private fun SettingsListPreviewWithBindings() {
                 quickJumpHintStyle = QuickJumpHintStyle.LETTERS,
                 shizukuState = ShizukuState.READY
             ),
-            onAppEnabledToggle = {},
-            onJumpToFirstChange = {},
-            onJumpToLastChange = {},
-            onQuickJumpChange = {},
-            onQuickJumpHintStyleChange = {},
-            onClickModifierKeyChange = {},
-            onTouchLockKeyChange = {},
-            onNavigateToTouchLockAppFilter = {},
-            onFocusHighlightToggle = {},
-            onNavigateToFocusHighlightAppFilter = {},
-            onScrollTallFocusToggle = {},
-            onDpadUpChange = {},
-            onDpadDownChange = {},
-            onDpadLeftChange = {},
-            onDpadRightChange = {},
-            onDpadSelectChange = {},
-            onDpadModeToggle = {},
-            onOpenNotificationsChange = {},
-            onOpenQuickSettingsChange = {},
-            onRequestShizukuPermission = {}
+            onAction = {}
         )
     }
 }
@@ -327,26 +270,7 @@ private fun SettingsListPreviewShizukuNeedsPermission() {
     BetterKeyNavTheme {
         SettingsList(
             state = SettingsState(shizukuState = ShizukuState.NEEDS_PERMISSION),
-            onAppEnabledToggle = {},
-            onJumpToFirstChange = {},
-            onJumpToLastChange = {},
-            onQuickJumpChange = {},
-            onQuickJumpHintStyleChange = {},
-            onClickModifierKeyChange = {},
-            onTouchLockKeyChange = {},
-            onNavigateToTouchLockAppFilter = {},
-            onFocusHighlightToggle = {},
-            onNavigateToFocusHighlightAppFilter = {},
-            onScrollTallFocusToggle = {},
-            onDpadUpChange = {},
-            onDpadDownChange = {},
-            onDpadLeftChange = {},
-            onDpadRightChange = {},
-            onDpadSelectChange = {},
-            onDpadModeToggle = {},
-            onOpenNotificationsChange = {},
-            onOpenQuickSettingsChange = {},
-            onRequestShizukuPermission = {}
+            onAction = {}
         )
     }
 }

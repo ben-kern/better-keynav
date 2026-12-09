@@ -18,8 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.dpadwarrior.betterkeynav.accessibility.QuickJumpHintStyle
 import com.dpadwarrior.betterkeynav.views.BetterKeyNavTheme
+import com.dpadwarrior.betterkeynav.views.main.settings.SettingsAction
 import com.dpadwarrior.betterkeynav.views.main.settings.SettingsList
 import com.dpadwarrior.betterkeynav.views.main.settings.SettingsState
 
@@ -28,29 +28,8 @@ import com.dpadwarrior.betterkeynav.views.main.settings.SettingsState
 fun MainScreen(
     serviceEnabled: Boolean,
     showRestrictedSettingsStep: Boolean,
-    onEnableClick: () -> Unit,
-    onOpenAppInfoClick: () -> Unit,
     settingsState: SettingsState,
-    onAppEnabledToggle: (Boolean) -> Unit,
-    onJumpToFirstChange: (Int?) -> Unit,
-    onJumpToLastChange: (Int?) -> Unit,
-    onQuickJumpChange: (Int?) -> Unit,
-    onQuickJumpHintStyleChange: (QuickJumpHintStyle) -> Unit,
-    onClickModifierKeyChange: (Int?) -> Unit,
-    onTouchLockKeyChange: (Int?) -> Unit,
-    onNavigateToTouchLockAppFilter: () -> Unit,
-    onFocusHighlightToggle: (Boolean) -> Unit,
-    onNavigateToFocusHighlightAppFilter: () -> Unit,
-    onScrollTallFocusToggle: (Boolean) -> Unit,
-    onDpadUpChange: (Int?) -> Unit,
-    onDpadDownChange: (Int?) -> Unit,
-    onDpadLeftChange: (Int?) -> Unit,
-    onDpadRightChange: (Int?) -> Unit,
-    onDpadSelectChange: (Int?) -> Unit,
-    onDpadModeToggle: (Boolean) -> Unit,
-    onOpenNotificationsChange: (Int?) -> Unit,
-    onOpenQuickSettingsChange: (Int?) -> Unit,
-    onRequestShizukuPermission: () -> Unit
+    onAction: (SettingsAction) -> Unit
 ) {
     Scaffold(
         topBar = {
@@ -68,34 +47,15 @@ fun MainScreen(
             if (!serviceEnabled) {
                 AccessibilitySetupCard(
                     showRestrictedSettingsStep = showRestrictedSettingsStep,
-                    onOpenAppInfoClick = onOpenAppInfoClick,
-                    onOpenAccessibilitySettingsClick = onEnableClick
+                    onOpenAppInfoClick = { onAction(SettingsAction.OpenAppInfo) },
+                    onOpenAccessibilitySettingsClick = { onAction(SettingsAction.OpenAccessibilitySettings) }
                 )
                 Spacer(modifier = Modifier.height(24.dp))
             }
 
             SettingsList(
                 state = settingsState,
-                onAppEnabledToggle = onAppEnabledToggle,
-                onJumpToFirstChange = onJumpToFirstChange,
-                onJumpToLastChange = onJumpToLastChange,
-                onQuickJumpChange = onQuickJumpChange,
-                onQuickJumpHintStyleChange = onQuickJumpHintStyleChange,
-                onClickModifierKeyChange = onClickModifierKeyChange,
-                onTouchLockKeyChange = onTouchLockKeyChange,
-                onNavigateToTouchLockAppFilter = onNavigateToTouchLockAppFilter,
-                onFocusHighlightToggle = onFocusHighlightToggle,
-                onNavigateToFocusHighlightAppFilter = onNavigateToFocusHighlightAppFilter,
-                onScrollTallFocusToggle = onScrollTallFocusToggle,
-                onDpadUpChange = onDpadUpChange,
-                onDpadDownChange = onDpadDownChange,
-                onDpadLeftChange = onDpadLeftChange,
-                onDpadRightChange = onDpadRightChange,
-                onDpadSelectChange = onDpadSelectChange,
-                onDpadModeToggle = onDpadModeToggle,
-                onOpenNotificationsChange = onOpenNotificationsChange,
-                onOpenQuickSettingsChange = onOpenQuickSettingsChange,
-                onRequestShizukuPermission = onRequestShizukuPermission
+                onAction = onAction
             )
         }
     }
@@ -108,29 +68,8 @@ fun MainScreenPreview() {
         MainScreen(
             serviceEnabled = false,
             showRestrictedSettingsStep = false,
-            onEnableClick = {},
-            onOpenAppInfoClick = {},
             settingsState = SettingsState(),
-            onAppEnabledToggle = {},
-            onJumpToFirstChange = {},
-            onJumpToLastChange = {},
-            onQuickJumpChange = {},
-            onQuickJumpHintStyleChange = {},
-            onClickModifierKeyChange = {},
-            onTouchLockKeyChange = {},
-            onNavigateToTouchLockAppFilter = {},
-            onFocusHighlightToggle = {},
-            onNavigateToFocusHighlightAppFilter = {},
-            onScrollTallFocusToggle = {},
-            onDpadUpChange = {},
-            onDpadDownChange = {},
-            onDpadLeftChange = {},
-            onDpadRightChange = {},
-            onDpadSelectChange = {},
-            onDpadModeToggle = {},
-            onOpenNotificationsChange = {},
-            onOpenQuickSettingsChange = {},
-            onRequestShizukuPermission = {}
+            onAction = {}
         )
     }
 }

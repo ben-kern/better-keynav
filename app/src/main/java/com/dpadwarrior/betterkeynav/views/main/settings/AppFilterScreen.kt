@@ -41,12 +41,11 @@ import com.dpadwarrior.betterkeynav.accessibility.AppFilterMode
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppFilterScreen(
-    title: String,
+    feature: AppFilterFeature,
     modeDescription: String,
     mode: AppFilterMode,
-    onModeChange: (AppFilterMode) -> Unit,
     selectedPackages: Set<String>,
-    onSelectedPackagesChange: (Set<String>) -> Unit,
+    onAction: (SettingsAction) -> Unit,
     loadInstalledApps: suspend () -> List<InstalledApp>,
     onBack: () -> Unit
 ) {
@@ -59,7 +58,7 @@ fun AppFilterScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title) },
+                title = { Text(feature.title) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Text("<", style = MaterialTheme.typography.titleLarge)
@@ -72,7 +71,7 @@ fun AppFilterScreen(
             AppFilterModeListItem(
                 mode = mode,
                 description = modeDescription,
-                onModeChange = onModeChange
+                onModeChange = { onAction(SettingsAction.SetAppFilterMode(feature, it)) }
             )
             HorizontalDivider()
 
@@ -99,15 +98,19 @@ fun AppFilterScreen(
                                 Checkbox(
                                     checked = checked,
                                     onCheckedChange = { isChecked ->
-                                        onSelectedPackagesChange(
-                                            if (isChecked) selectedPackages + app.packageName else selectedPackages - app.packageName
+                                        onAction(SettingsAction.SetAppFilterApps(
+                                                feature,
+                                                if (isChecked) selectedPackages + app.packageName else selectedPackages - app.packageName
+                                            )
                                         )
                                     }
                                 )
                             },
                             modifier = Modifier.clickable {
-                                onSelectedPackagesChange(
-                                    if (checked) selectedPackages - app.packageName else selectedPackages + app.packageName
+                                onAction(SettingsAction.SetAppFilterApps(
+                                        feature,
+                                        if (checked) selectedPackages - app.packageName else selectedPackages + app.packageName
+                                    )
                                 )
                             }
                         )

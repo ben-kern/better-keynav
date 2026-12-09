@@ -24,10 +24,26 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dpadwarrior.betterkeynav.accessibility.BetterKeyNavAccessibilityService
 import com.dpadwarrior.betterkeynav.views.BetterKeyNavTheme
+import com.dpadwarrior.betterkeynav.views.main.settings.AppFilterFeature
 import com.dpadwarrior.betterkeynav.views.main.settings.AppFilterScreen
+import com.dpadwarrior.betterkeynav.views.main.settings.SettingsAction
 import com.dpadwarrior.betterkeynav.views.main.settings.SettingsViewModel
 
-private enum class Screen { MAIN, FOCUS_HIGHLIGHT_APP_FILTER, TOUCH_LOCK_APP_FILTER }
+private enum class Screen(val feature: AppFilterFeature? = null) {
+    MAIN,
+    FOCUS_HIGHLIGHT_APP_FILTER(AppFilterFeature.FOCUS_HIGHLIGHT),
+    TOUCH_LOCK_APP_FILTER(AppFilterFeature.TOUCH_LOCK)
+}
+
+private val AppFilterFeature.screen: Screen
+    get() = Screen.entries.first { it.feature == this }
+
+private val AppFilterFeature.modeDescription: String
+    get() = when (this) {
+        AppFilterFeature.FOCUS_HIGHLIGHT -> "Which apps the highlight applies to"
+        AppFilterFeature.TOUCH_LOCK -> "Which apps touch lock applies to - in the others, " +
+            "touch keeps working while the lock is on"
+    }
 
 class MainView : ComponentActivity() {
     private val settingsViewModel: SettingsViewModel by viewModels()
@@ -66,62 +82,40 @@ class MainView : ComponentActivity() {
                     HintStyleOnboardingDialog(onSelect = settingsViewModel::setQuickJumpHintStyle)
                 }
 
-                when (screen) {
+                val onAction: (SettingsAction) -> Unit = { action ->
+                    when (action) {
+                        is SettingsAction.OpenAppFilter -> screen = action.feature.screen
+                        SettingsAction.OpenAccessibilitySettings ->
+                            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                        SettingsAction.OpenAppInfo -> startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", packageName, null)
+                            )
+                        )
+                        else -> settingsViewModel.onAction(action)
+                    }
+                }
+
+                when (val current = screen) {
                     Screen.MAIN -> MainScreen(
                         serviceEnabled = serviceEnabled,
                         showRestrictedSettingsStep = showRestrictedSettingsStep,
-                        onEnableClick = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-                        onOpenAppInfoClick = {
-                            startActivity(
-                                Intent(
-                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    Uri.fromParts("package", packageName, null)
-                                )
-                            )
-                        },
                         settingsState = settingsState,
-                        onAppEnabledToggle = settingsViewModel::setAppEnabled,
-                        onJumpToFirstChange = settingsViewModel::setJumpToFirst,
-                        onJumpToLastChange = settingsViewModel::setJumpToLast,
-                        onQuickJumpChange = settingsViewModel::setQuickJump,
-                        onQuickJumpHintStyleChange = settingsViewModel::setQuickJumpHintStyle,
-                        onClickModifierKeyChange = settingsViewModel::setClickModifierKeyCode,
-                        onTouchLockKeyChange = settingsViewModel::setTouchLockKeyCode,
-                        onNavigateToTouchLockAppFilter = { screen = Screen.TOUCH_LOCK_APP_FILTER },
-                        onFocusHighlightToggle = settingsViewModel::setFocusHighlightEnabled,
-                        onNavigateToFocusHighlightAppFilter = { screen = Screen.FOCUS_HIGHLIGHT_APP_FILTER },
-                        onScrollTallFocusToggle = settingsViewModel::setScrollTallFocusEnabled,
-                        onDpadUpChange = settingsViewModel::setDpadUp,
-                        onDpadDownChange = settingsViewModel::setDpadDown,
-                        onDpadLeftChange = settingsViewModel::setDpadLeft,
-                        onDpadRightChange = settingsViewModel::setDpadRight,
-                        onDpadSelectChange = settingsViewModel::setDpadSelect,
-                        onDpadModeToggle = settingsViewModel::setDpadModeEnabled,
-                        onOpenNotificationsChange = settingsViewModel::setOpenNotifications,
-                        onOpenQuickSettingsChange = settingsViewModel::setOpenQuickSettings,
-                        onRequestShizukuPermission = settingsViewModel::requestShizukuPermission
+                        onAction = onAction
                     )
-                    Screen.FOCUS_HIGHLIGHT_APP_FILTER -> AppFilterScreen(
-                        title = "Focus highlight apps",
-                        modeDescription = "Which apps the highlight applies to",
-                        mode = settingsState.focusHighlightAppFilterMode,
-                        onModeChange = settingsViewModel::setFocusHighlightAppFilterMode,
-                        selectedPackages = settingsState.focusHighlightAppList,
-                        onSelectedPackagesChange = settingsViewModel::setFocusHighlightAppList,
-                        loadInstalledApps = settingsViewModel::loadInstalledApps,
-                        onBack = { screen = Screen.MAIN }
-                    )
-                    Screen.TOUCH_LOCK_APP_FILTER -> AppFilterScreen(
-                        title = "Touch lock apps",
-                        modeDescription = "Which apps touch lock applies to - in the others, " +
-                            "touch keeps working while the lock is on",
-                        mode = settingsState.touchLockAppFilterMode,
-                        onModeChange = settingsViewModel::setTouchLockAppFilterMode,
-                        selectedPackages = settingsState.touchLockAppList,
-                        onSelectedPackagesChange = settingsViewModel::setTouchLockAppList,
-                        loadInstalledApps = settingsViewModel::loadInstalledApps,
-                        onBack = { screen = Screen.MAIN }
-                    )
+                    else -> {
+                        val feature = checkNotNull(current.feature)
+                        AppFilterScreen(
+                            feature = feature,
+                            modeDescription = feature.modeDescription,
+                            mode = settingsState.appFilterMode(feature),
+                            selectedPackages = settingsState.appFilterApps(feature),
+                            onAction = onAction,
+                            loadInstalledApps = settingsViewModel::loadInstalledApps,
+                            onBack = { screen = Screen.MAIN }
+                        )
+                    }
                 }
             }
         }
