@@ -13,7 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -24,14 +23,10 @@ import androidx.compose.ui.unit.dp
 import com.dpadwarrior.betterkeynav.views.BetterKeyNavTheme
 import com.dpadwarrior.betterkeynav.views.main.settings.FocusStop
 import com.dpadwarrior.betterkeynav.views.main.settings.FocusStops
-import com.dpadwarrior.betterkeynav.views.main.settings.HelpStrip
 import com.dpadwarrior.betterkeynav.views.main.settings.SettingRow
 import com.dpadwarrior.betterkeynav.views.main.settings.SettingsAction
 import com.dpadwarrior.betterkeynav.views.main.settings.SettingsList
 import com.dpadwarrior.betterkeynav.views.main.settings.SettingsState
-import com.dpadwarrior.betterkeynav.views.main.settings.StopHelp
-
-private const val DEFAULT_HELP = "Select changes the focused setting."
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,8 +51,7 @@ fun MainScreen(
 
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text("BetterKeyNav") }) },
-        bottomBar = { MainHelpStrip(serviceEnabled, settingsState.appEnabled, stops) }
+        topBar = { TopAppBar(title = { Text("BetterKeyNav") }) }
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -67,16 +61,6 @@ fun MainScreen(
                 .padding(vertical = 8.dp)
         ) {
             if (!serviceEnabled) {
-                SideEffect {
-                    stops.setHelp(
-                        FocusStop.SETUP_APP_INFO,
-                        StopHelp("In App info, open the ⋮ menu and choose Allow restricted settings.")
-                    )
-                    stops.setHelp(
-                        FocusStop.SETUP_ACCESSIBILITY,
-                        StopHelp("In Accessibility settings, open BetterKeyNav and turn it on.")
-                    )
-                }
                 AccessibilitySetupCard(
                     showRestrictedSettingsStep = showRestrictedSettingsStep,
                     onOpenAppInfoClick = { onAction(SettingsAction.OpenAppInfo) },
@@ -91,8 +75,11 @@ fun MainScreen(
                     stop = FocusStop.MASTER_SWITCH,
                     stops = stops,
                     title = "BetterKeyNav",
-                    summary = if (settingsState.appEnabled) "On - service running" else "Paused - keys work as normal",
-                    help = StopHelp("Pauses all BetterKeyNav keys without losing settings."),
+                    description = if (settingsState.appEnabled) {
+                        "On. Pausing keeps your settings"
+                    } else {
+                        "Paused - keys work as normal"
+                    },
                     checked = settingsState.appEnabled,
                     onClick = { onAction(SettingsAction.SetAppEnabled(!settingsState.appEnabled)) }
                 )
@@ -101,24 +88,6 @@ fun MainScreen(
             SettingsList(state = settingsState, stops = stops, onAction = onAction)
         }
     }
-}
-
-@Composable
-private fun MainHelpStrip(serviceEnabled: Boolean, appEnabled: Boolean, stops: FocusStops) {
-    val focused = stops.focused
-    val help = stops.helpFor(focused)
-    val isSettingRow = focused != null && focused != FocusStop.SETUP_APP_INFO &&
-        focused != FocusStop.SETUP_ACCESSIBILITY && focused != FocusStop.MASTER_SWITCH
-    HelpStrip(
-        text = help?.text ?: DEFAULT_HELP,
-        warning = help?.warning,
-        note = when {
-            !isSettingRow -> null
-            !serviceEnabled -> "Works once BetterKeyNav is turned on"
-            !appEnabled -> "BetterKeyNav is paused - turn it on at the top"
-            else -> null
-        }
-    )
 }
 
 private fun Modifier.focusStop(stop: FocusStop, stops: FocusStops): Modifier =

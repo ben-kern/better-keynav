@@ -23,14 +23,12 @@ fun DpadSection(
         stop = FocusStop.DPAD_MODE,
         stops = stops,
         title = "Remap keys to D-pad",
-        help = StopHelp(
-            when (state.shizukuState) {
-                ShizukuState.READY -> "Turns the keys below into D-pad keys. Off keeps them saved."
-                ShizukuState.CONNECTING -> "Available once the Shizuku key service below is running."
-                ShizukuState.NEEDS_PERMISSION -> "Unavailable until you grant Shizuku access below."
-                ShizukuState.UNAVAILABLE -> "Unavailable until Shizuku is installed and running."
-            }
-        ),
+        description = when (state.shizukuState) {
+            ShizukuState.READY -> "Turns the keys below into D-pad keys. Off keeps them saved"
+            ShizukuState.CONNECTING -> "Available once the Shizuku key service below is running"
+            ShizukuState.NEEDS_PERMISSION -> "Unavailable until you grant Shizuku access below"
+            ShizukuState.UNAVAILABLE -> "Unavailable until Shizuku is installed and running"
+        },
         checked = state.dpadModeEnabled,
         onClick = { onAction(SettingsAction.SetDpadMode(!state.dpadModeEnabled)) },
         dimmed = dimmed,
@@ -44,11 +42,8 @@ fun DpadSection(
                 stop = FocusStop.SHIZUKU_STATUS,
                 stops = stops,
                 title = "Starting Shizuku key service…",
-                summary = "Remapped keys do nothing until it runs",
-                help = StopHelp(
-                    "If this doesn't go away, check your Shizuku version (13.6.0 is known to " +
-                        "break this - see the README)."
-                ),
+                description = "Remapped keys do nothing until it runs. If this stays, check your " +
+                    "Shizuku version (13.6.0 breaks it - see the README)",
                 onClick = {},
                 dimmed = dimmed
             )
@@ -59,8 +54,7 @@ fun DpadSection(
             stop = FocusStop.SHIZUKU_STATUS,
             stops = stops,
             title = "Requires Shizuku",
-            summary = "Select to grant access",
-            help = StopHelp("Grant BetterKeyNav access to Shizuku to enable D-pad remapping."),
+            description = "Grant BetterKeyNav access to Shizuku to enable D-pad remapping",
             onClick = { onAction(SettingsAction.RequestShizukuPermission) },
             dimmed = dimmed
         ) {
@@ -70,10 +64,8 @@ fun DpadSection(
             stop = FocusStop.SHIZUKU_STATUS,
             stops = stops,
             title = "Requires Shizuku",
-            summary = "Shizuku isn't running",
-            help = StopHelp(
-                "Install and activate Shizuku (via wireless debugging or root) to enable D-pad remapping."
-            ),
+            description = "Install and start Shizuku (via wireless debugging or root) to enable " +
+                "D-pad remapping",
             onClick = {},
             dimmed = dimmed
         )
@@ -93,7 +85,7 @@ private fun DpadKeyRows(
             state = state,
             stops = stops,
             title = "D-pad $direction",
-            help = "This key acts as D-pad $direction, except while typing.",
+            description = "Acts as D-pad $direction, except while typing",
             onEdit = onEdit,
             dimmed = dimmed
         )

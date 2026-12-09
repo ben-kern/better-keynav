@@ -36,7 +36,7 @@ fun SettingsList(
                 state = state,
                 stops = stops,
                 title = "Trigger key",
-                help = "Labels everything on screen; type a label to jump there.",
+                description = "Labels everything on screen; type a label to jump there",
                 onEdit = onEdit,
                 dimmed = dimmed
             )
@@ -44,10 +44,8 @@ fun SettingsList(
                 stop = FocusStop.HINT_STYLE,
                 stops = stops,
                 title = "Hint style",
-                help = StopHelp(
-                    "Numbers 0-9, or Letters A-Z (best on QWERTY). Select switches.",
-                    warning = "Alt click modifier also types digits".takeIf { state.clickModifierTypesDigits }
-                ),
+                description = "Numbers 0-9, or Letters A-Z (best on QWERTY)",
+                warning = "Alt click modifier also types digits".takeIf { state.clickModifierTypesDigits },
                 onClick = { onAction(SettingsAction.SetHintStyle(state.quickJumpHintStyle.other)) },
                 dimmed = dimmed
             ) {
@@ -62,7 +60,7 @@ fun SettingsList(
                 state = state,
                 stops = stops,
                 title = "Click modifier",
-                help = "Hold while typing a label to click it. Shift works best.",
+                description = "Hold while typing a label to click it. Shift works best",
                 onEdit = onEdit,
                 dimmed = dimmed
             )
@@ -74,7 +72,7 @@ fun SettingsList(
                 state = state,
                 stops = stops,
                 title = "Jump to first",
-                help = "Moves focus to the first item on screen.",
+                description = "Moves focus to the first item on screen",
                 onEdit = onEdit,
                 dimmed = dimmed
             )
@@ -83,7 +81,7 @@ fun SettingsList(
                 state = state,
                 stops = stops,
                 title = "Jump to last",
-                help = "Moves focus to the last item on screen.",
+                description = "Moves focus to the last item on screen",
                 onEdit = onEdit,
                 dimmed = dimmed
             )
@@ -91,9 +89,7 @@ fun SettingsList(
                 stop = FocusStop.SCROLL_TALL_FOCUS,
                 stops = stops,
                 title = "Scroll through tall items",
-                help = StopHelp(
-                    "Up/Down reveal the rest of a tall item before moving on."
-                ),
+                description = "Up/Down reveal the rest of a tall item before moving on",
                 checked = state.scrollTallFocusEnabled,
                 onClick = { onAction(SettingsAction.SetScrollTallFocus(!state.scrollTallFocusEnabled)) },
                 dimmed = dimmed
@@ -102,7 +98,7 @@ fun SettingsList(
                 stop = FocusStop.FOCUS_HIGHLIGHT,
                 stops = stops,
                 title = "Focus highlight",
-                help = StopHelp("Draws a border around the focused item."),
+                description = "Draws a border around the focused item",
                 checked = state.focusHighlightEnabled,
                 onClick = { onAction(SettingsAction.SetFocusHighlight(!state.focusHighlightEnabled)) },
                 dimmed = dimmed
@@ -112,7 +108,6 @@ fun SettingsList(
                 stops = stops,
                 title = "Focus highlight apps",
                 summary = appFilterSummary(state.focusHighlightAppFilterMode, state.focusHighlightAppList.size),
-                help = "Choose which apps get the focus highlight.",
                 onClick = { onAction(SettingsAction.OpenAppFilter(AppFilterFeature.FOCUS_HIGHLIGHT)) },
                 dimmed = dimmed || !state.focusHighlightEnabled
             )
@@ -124,7 +119,7 @@ fun SettingsList(
                 state = state,
                 stops = stops,
                 title = "Long-press key",
-                help = "Hold to lock or unlock the touchscreen. A tap works as usual.",
+                description = "Hold to lock or unlock the touchscreen. A tap works as usual",
                 onEdit = onEdit,
                 dimmed = dimmed
             )
@@ -133,7 +128,6 @@ fun SettingsList(
                 stops = stops,
                 title = "Touch lock apps",
                 summary = appFilterSummary(state.touchLockAppFilterMode, state.touchLockAppList.size),
-                help = "Choose which apps touch lock applies to.",
                 onClick = { onAction(SettingsAction.OpenAppFilter(AppFilterFeature.TOUCH_LOCK)) },
                 dimmed = dimmed
             )
@@ -149,7 +143,7 @@ fun SettingsList(
                 state = state,
                 stops = stops,
                 title = "Open notifications",
-                help = "Pulls down the notification shade from anywhere.",
+                description = "Pulls down the notification shade from anywhere",
                 onEdit = onEdit,
                 dimmed = dimmed
             )
@@ -158,7 +152,7 @@ fun SettingsList(
                 state = state,
                 stops = stops,
                 title = "Open quick settings",
-                help = "Opens quick settings from anywhere.",
+                description = "Opens quick settings from anywhere",
                 onEdit = onEdit,
                 dimmed = dimmed
             )

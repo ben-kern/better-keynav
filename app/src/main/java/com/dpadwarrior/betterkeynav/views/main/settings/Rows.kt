@@ -14,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -33,32 +32,29 @@ private val RowShape = RoundedCornerShape(12.dp)
 private const val DIMMED_ALPHA = 0.45f
 
 /**
- * One settings row = exactly one D-pad focus stop. Title plus at most a one-line [summary] on
- * the left, [trailing] (a key, switch or value) on the right; the longer explanation lives
- * in [help] and is shown in the [HelpStrip] while the row is focused.
+ * One settings row = exactly one D-pad focus stop. Title, then an optional [description] and
+ * [warning] (error color) under it on the left; [trailing] (a key, switch or value) on the right.
  *
  * With [checked] set the row is a switch: Select anywhere on it toggles, and the [Switch] itself
  * is drawn but not separately focusable.
  *
  * A row that isn't [enabled] is dimmed and ignores Select, but stays focusable so the D-pad can
- * still land on it and the help strip can say why it's off.
+ * still land on it and its description can say why it's off.
  */
 @Composable
 fun SettingRow(
     stop: FocusStop,
     stops: FocusStops,
     title: String,
-    help: StopHelp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    summary: String? = null,
+    description: String? = null,
+    warning: String? = null,
     checked: Boolean? = null,
     dimmed: Boolean = false,
     enabled: Boolean = true,
     trailing: @Composable () -> Unit = {}
 ) {
-    SideEffect { stops.setHelp(stop, help) }
-
     val action = if (checked != null) {
         Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = { if (enabled) onClick() })
     } else {
@@ -85,13 +81,18 @@ fun SettingRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (summary != null) {
+            if (description != null) {
                 Text(
-                    text = summary,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (warning != null) {
+                Text(
+                    text = warning,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error
                 )
             }
         }
@@ -110,7 +111,7 @@ fun KeyBindingRow(
     state: SettingsState,
     stops: FocusStops,
     title: String,
-    help: String,
+    description: String,
     onEdit: (KeyBindingTarget) -> Unit,
     dimmed: Boolean = false
 ) {
@@ -121,27 +122,26 @@ fun KeyBindingRow(
             "Alt also types digits, so with Numbers hints every pick would click"
         else -> null
     }
-    val keyCode = state.keyCodeFor(target)
     SettingRow(
         stop = target.stop,
         stops = stops,
         title = title,
-        help = StopHelp(help, warning),
+        description = description,
+        warning = warning,
         onClick = { onEdit(target) },
         dimmed = dimmed
     ) {
-        KeyLabel(keyCode, warning = warning != null)
+        KeyLabel(state.keyCodeFor(target), warning = warning != null)
     }
 }
 
-/** A row that opens a sub-screen, with its current state as the one-line summary. */
+/** A row that opens a sub-screen, with its current state ([summary]) under the title. */
 @Composable
 fun LinkRow(
     stop: FocusStop,
     stops: FocusStops,
     title: String,
     summary: String,
-    help: String,
     onClick: () -> Unit,
     dimmed: Boolean = false
 ) {
@@ -149,8 +149,7 @@ fun LinkRow(
         stop = stop,
         stops = stops,
         title = title,
-        summary = summary,
-        help = StopHelp(help),
+        description = summary,
         onClick = onClick,
         dimmed = dimmed
     ) {

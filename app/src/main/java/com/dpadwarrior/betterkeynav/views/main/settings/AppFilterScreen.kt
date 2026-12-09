@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -61,7 +62,7 @@ import com.dpadwarrior.betterkeynav.views.dpadFocusHighlight
 
 private val RowShape = RoundedCornerShape(12.dp)
 
-/** Which part of the screen has focus, for the help strip and the layered Back. */
+/** Which part of the screen has focus, for the layered Back. */
 private enum class FilterFocus { SEARCH, MODE, APP }
 
 /**
@@ -151,22 +152,6 @@ fun AppFilterScreen(
                     }
                 }
             )
-        },
-        bottomBar = {
-            HelpStrip(
-                text = when (focus) {
-                    FilterFocus.SEARCH -> when {
-                        typing -> "Type to filter. Back to stop typing, then Down for results."
-                        query.isNotEmpty() -> "Select to edit the search · Back clears it."
-                        else -> "Select to search · Down for the app list."
-                    }
-                    FilterFocus.MODE -> "$modeDescription. Select switches."
-                    FilterFocus.APP ->
-                        if (query.isNotEmpty()) "Select to add or remove · Back to the search."
-                        else "Select to add or remove this app."
-                    null -> "Select to search apps."
-                }
-            )
         }
     ) { innerPadding ->
         LazyColumn(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
@@ -187,6 +172,7 @@ fun AppFilterScreen(
                 item(key = "mode") {
                     ModeRow(
                         mode = mode,
+                        description = modeDescription,
                         onClick = {
                             onAction(SettingsAction.SetAppFilterMode(feature, mode.other))
                         },
@@ -255,43 +241,47 @@ private fun SearchRow(
 
     if (typing) {
         LaunchedEffect(Unit) { keyboard?.show() }
-        Box(
-            modifier = rowModifier
-                .padding(4.dp)
-                .border(3.dp, MaterialTheme.colorScheme.primary, RowShape)
-                .heightIn(min = 52.dp)
-                .padding(horizontal = 12.dp),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { onStopTyping() }),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(fieldRequester)
-                    .onFocusChanged { if (it.isFocused) onFocused() }
-                    .onPreviewKeyEvent { event ->
-                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        when (event.nativeKeyEvent.keyCode) {
-                            AndroidKeyEvent.KEYCODE_DPAD_DOWN -> { onDownFromField(); true }
-                            AndroidKeyEvent.KEYCODE_ENTER, AndroidKeyEvent.KEYCODE_NUMPAD_ENTER,
-                            AndroidKeyEvent.KEYCODE_DPAD_CENTER -> { onStopTyping(); true }
-                            else -> false
+        Column {
+            Box(
+                modifier = rowModifier
+                    .padding(4.dp)
+                    .border(3.dp, MaterialTheme.colorScheme.primary, RowShape)
+                    .heightIn(min = 52.dp)
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onStopTyping() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(fieldRequester)
+                        .onFocusChanged { if (it.isFocused) onFocused() }
+                        .onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when (event.nativeKeyEvent.keyCode) {
+                                AndroidKeyEvent.KEYCODE_DPAD_DOWN -> { onDownFromField(); true }
+                                AndroidKeyEvent.KEYCODE_ENTER, AndroidKeyEvent.KEYCODE_NUMPAD_ENTER,
+                                AndroidKeyEvent.KEYCODE_DPAD_CENTER -> { onStopTyping(); true }
+                                else -> false
+                            }
                         }
-                    }
-            )
-            if (query.isEmpty()) {
-                Text(
-                    "Type an app name…",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (query.isEmpty()) {
+                    Text(
+                        "Type an app name…",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
+            // An on-screen keyboard swallows Down, and a remapped Down types its letter here.
+            SearchHint("Back to stop typing, then Down for results")
         }
     } else {
         Row(
@@ -306,19 +296,35 @@ private fun SearchRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("⌕", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-            Text(
-                text = query.ifEmpty { "Search apps" },
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (query.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Column {
+                Text(
+                    text = query.ifEmpty { "Search apps" },
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (query.isEmpty()) "Select to type an app name" else "Select to edit · Back clears it",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun ModeRow(mode: AppFilterMode, onClick: () -> Unit, onFocused: () -> Unit) {
+private fun SearchHint(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 20.dp)
+    )
+}
+
+@Composable
+private fun ModeRow(mode: AppFilterMode, description: String, onClick: () -> Unit, onFocused: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -331,7 +337,10 @@ private fun ModeRow(mode: AppFilterMode, onClick: () -> Unit, onFocused: () -> U
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Applies to", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Column(modifier = Modifier.weight(1f)) {
+            Text("Applies to", style = MaterialTheme.typography.bodyLarge)
+            Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Text(mode.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     }
 }

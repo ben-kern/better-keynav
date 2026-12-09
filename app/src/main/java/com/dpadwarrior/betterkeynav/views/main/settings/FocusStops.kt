@@ -2,12 +2,11 @@ package com.dpadwarrior.betterkeynav.views.main.settings
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 
-/** Every D-pad focus stop on the main screen that code moves focus to or explains. */
+/** Every D-pad focus stop on the main screen that code moves focus to. */
 enum class FocusStop {
     SETUP_APP_INFO,
     SETUP_ACCESSIBILITY,
@@ -33,21 +32,14 @@ enum class FocusStop {
     OPEN_QUICK_SETTINGS
 }
 
-/** Help shown in the [HelpStrip] while a stop is focused; [warning] comes first, in red. */
-data class StopHelp(val text: String, val warning: String? = null)
-
 /**
- * Focus requesters, help text and the currently focused stop for the main screen. Owned by the
- * activity rather than the screen, so it outlives a trip to a sub-screen and focus can be put
- * back on the row the user left from.
+ * Focus requesters and the last focused stop for the main screen. Owned by the activity rather
+ * than the screen, so it outlives a trip to a sub-screen and focus can be put back on the row
+ * the user left from.
  */
 @Stable
 class FocusStops {
     private val requesters = FocusStop.entries.associateWith { FocusRequester() }
-    private val help = mutableStateMapOf<FocusStop, StopHelp>()
-
-    /** The stop that has focus right now, or null when focus is on something unlisted. */
-    var focused: FocusStop? by mutableStateOf(null)
 
     /** The last stop that had focus - where focus goes back to after a sub-screen. */
     var lastFocused: FocusStop? by mutableStateOf(null)
@@ -56,19 +48,8 @@ class FocusStops {
     fun requester(stop: FocusStop): FocusRequester = requesters.getValue(stop)
 
     fun onFocusChanged(stop: FocusStop, isFocused: Boolean) {
-        if (isFocused) {
-            focused = stop
-            lastFocused = stop
-        } else if (focused == stop) {
-            focused = null
-        }
+        if (isFocused) lastFocused = stop
     }
-
-    fun setHelp(stop: FocusStop, value: StopHelp) {
-        if (help[stop] != value) help[stop] = value
-    }
-
-    fun helpFor(stop: FocusStop?): StopHelp? = stop?.let { help[it] }
 
     /**
      * Moves focus to [stop]. Returns false if it isn't on screen right now (e.g. a D-pad row
