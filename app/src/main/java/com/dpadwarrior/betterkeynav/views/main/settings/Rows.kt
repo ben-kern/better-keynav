@@ -40,14 +40,16 @@ private val LocalRowShapes = compositionLocalOf<ListItemShapes?> { null }
 
 /**
  * Shapes for row [index] of a group of [count] rows: large corners only at the group's ends.
- * A checked (switch or checkbox) row keeps its resting shape - the control already shows the
- * state, and the library's rounder selected shape looks too much like focus.
+ * Focus and checked state keep that same shape: the library's focused shape rounds all four
+ * corners, which breaks the group outline, and the inset focus ring (see [ListFocusRing]) is
+ * drawn on the current shape, so it follows the row's segmented corners too. A checked (switch
+ * or checkbox) row's control already shows its state.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun groupedRowShapes(index: Int, count: Int): ListItemShapes {
     val shapes = ListItemDefaults.segmentedShapes(index, count)
-    return remember(shapes) { shapes.copy(selectedShape = shapes.shape) }
+    return remember(shapes) { shapes.copy(selectedShape = shapes.shape, focusedShape = shapes.shape) }
 }
 
 /**
