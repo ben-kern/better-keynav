@@ -26,6 +26,7 @@ import com.dpadwarrior.betterkeynav.accessibility.BetterKeyNavAccessibilityServi
 import com.dpadwarrior.betterkeynav.views.BetterKeyNavTheme
 import com.dpadwarrior.betterkeynav.views.main.settings.AppFilterFeature
 import com.dpadwarrior.betterkeynav.views.main.settings.AppFilterScreen
+import com.dpadwarrior.betterkeynav.views.main.settings.FocusStops
 import com.dpadwarrior.betterkeynav.views.main.settings.SettingsAction
 import com.dpadwarrior.betterkeynav.views.main.settings.SettingsViewModel
 
@@ -56,6 +57,7 @@ class MainView : ComponentActivity() {
                 val context = LocalContext.current
                 var serviceEnabled by remember { mutableStateOf(false) }
                 var screen by remember { mutableStateOf(Screen.MAIN) }
+                val stops = remember { FocusStops() }
                 val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
                 // Android 13+ can grey out the service toggle for apps installed from an APK file.
                 // Whether it did depends on how the installer worked, which we can't reliably
@@ -102,6 +104,7 @@ class MainView : ComponentActivity() {
                         serviceEnabled = serviceEnabled,
                         showRestrictedSettingsStep = showRestrictedSettingsStep,
                         settingsState = settingsState,
+                        stops = stops,
                         onAction = onAction
                     )
                     else -> {

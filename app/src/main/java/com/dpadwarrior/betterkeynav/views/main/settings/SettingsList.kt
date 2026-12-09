@@ -1,376 +1,192 @@
 package com.dpadwarrior.betterkeynav.views.main.settings
 
 import android.view.KeyEvent as AndroidKeyEvent
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import com.dpadwarrior.betterkeynav.accessibility.AppFilterMode
 import com.dpadwarrior.betterkeynav.accessibility.QuickJumpHintStyle
-import com.dpadwarrior.betterkeynav.accessibility.hints.ClickModifier
 import com.dpadwarrior.betterkeynav.shizuku.ShizukuState
 import com.dpadwarrior.betterkeynav.views.BetterKeyNavTheme
-import com.dpadwarrior.betterkeynav.views.dpadFocusHighlight
 
+/**
+ * The numbered settings sections, one D-pad focus stop per row. Rows below a paused master
+ * switch are dimmed but stay editable.
+ */
 @Composable
 fun SettingsList(
     state: SettingsState,
+    stops: FocusStops,
     onAction: (SettingsAction) -> Unit
 ) {
+    var editing by remember { mutableStateOf<KeyBindingTarget?>(null) }
+    val onEdit: (KeyBindingTarget) -> Unit = { editing = it }
+    val dimmed = !state.appEnabled
+
     Column {
-        ListItem(
-            headlineContent = { Text("Enable BetterKeyNav") },
-            supportingContent = { Text("Turn on/off the helper functionalities") },
-            trailingContent = {
-                Switch(
-                    checked = state.appEnabled,
-                    onCheckedChange = { onAction(SettingsAction.SetAppEnabled(it)) },
-                    modifier = Modifier.dpadFocusHighlight()
-                )
-            }
-        )
-        HorizontalDivider()
-        FocusHighlightListItem(
-            enabled = state.focusHighlightEnabled,
-            onToggle = { onAction(SettingsAction.SetFocusHighlight(it)) },
-            onNavigate = { onAction(SettingsAction.OpenAppFilter(AppFilterFeature.FOCUS_HIGHLIGHT)) }
-        )
-        HorizontalDivider()
-        ListItem(
-            headlineContent = { Text("Scroll through tall items") },
-            supportingContent = {
+        SettingsSection(number = 1, title = "Quick Jump") {
+            KeyBindingRow(
+                target = KeyBindingTarget.QUICK_JUMP,
+                state = state,
+                stops = stops,
+                title = "Trigger key",
+                help = "Labels everything on screen; type a label to jump there.",
+                onEdit = onEdit,
+                dimmed = dimmed
+            )
+            SettingRow(
+                stop = FocusStop.HINT_STYLE,
+                stops = stops,
+                title = "Hint style",
+                help = StopHelp(
+                    "Numbers 0-9, or Letters A-Z (best on QWERTY). Select switches.",
+                    warning = "Alt click modifier also types digits".takeIf { state.clickModifierTypesDigits }
+                ),
+                onClick = { onAction(SettingsAction.SetHintStyle(state.quickJumpHintStyle.other)) },
+                dimmed = dimmed
+            ) {
                 Text(
-                    "When the focused item runs off the screen, D-pad up/down scrolls to show " +
-                        "the rest of it before moving on"
-                )
-            },
-            trailingContent = {
-                Switch(
-                    checked = state.scrollTallFocusEnabled,
-                    onCheckedChange = { onAction(SettingsAction.SetScrollTallFocus(it)) },
-                    modifier = Modifier.dpadFocusHighlight()
+                    text = state.quickJumpHintStyle.label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
-        )
-        HorizontalDivider()
-        Text(
-            text = "Universal settings",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-        )
-        KeyBindingListItem(
-            label = "Jump to first element",
-            target = KeyBindingTarget.JUMP_TO_FIRST,
-            state = state,
-            onAction = onAction
-        )
-        HorizontalDivider()
-        KeyBindingListItem(
-            label = "Jump to last element",
-            target = KeyBindingTarget.JUMP_TO_LAST,
-            state = state,
-            onAction = onAction
-        )
-        HorizontalDivider()
-        KeyBindingListItem(
-            label = "Quick Jump",
-            description = "Labels every focusable or clickable element on screen - type its key " +
-                "to jump straight to it",
-            target = KeyBindingTarget.QUICK_JUMP,
-            state = state,
-            onAction = onAction
-        )
-        HorizontalDivider()
-        KeyBindingListItem(
-            label = "Click mode modifier",
-            description = clickModifierDescription(state.clickModifierKeyCode, state.quickJumpHintStyle),
-            target = KeyBindingTarget.CLICK_MODIFIER,
-            state = state,
-            onAction = onAction
-        )
-        HorizontalDivider()
-        KeyBindingListItem(
-            label = "Touch lock",
-            description = "Long-press this key to block or unblock the touchscreen. A short " +
-                "press still does what the key normally does",
-            target = KeyBindingTarget.TOUCH_LOCK,
-            state = state,
-            onAction = onAction
-        )
-        HorizontalDivider()
-        ListItem(
-            headlineContent = { Text("Touch lock apps") },
-            supportingContent = {
-                Text(appFilterSummary(state.touchLockAppFilterMode, state.touchLockAppList.size))
-            },
-            modifier = Modifier.clickable { onAction(SettingsAction.OpenAppFilter(AppFilterFeature.TOUCH_LOCK)) }
-        )
-        HorizontalDivider()
-        QuickJumpHintStyleListItem(
-            style = state.quickJumpHintStyle,
-            onChange = { onAction(SettingsAction.SetHintStyle(it)) }
-        )
-        HorizontalDivider()
-        Text(
-            text = "D-pad remapping",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-        )
-        ListItem(
-            headlineContent = { Text("Enable D-pad remapping") },
-            supportingContent = { Text("Master switch for the bindings below - turn off without losing them") },
-            trailingContent = {
-                Switch(
-                    checked = state.dpadModeEnabled,
-                    onCheckedChange = { onAction(SettingsAction.SetDpadMode(it)) },
-                    modifier = Modifier.dpadFocusHighlight()
-                )
-            }
-        )
-        HorizontalDivider()
-        if (state.shizukuState == ShizukuState.CONNECTING) {
-            // Normally only visible for a moment. If it sticks, the key service isn't starting
-            // and remapped keys do nothing - say so instead of leaving the user guessing.
-            ListItem(
-                headlineContent = { Text("Starting Shizuku key service…") },
-                supportingContent = {
-                    Text(
-                        "Remapped keys won't do anything until it's running. If this doesn't go " +
-                            "away, check your Shizuku version (13.6.0 is known to break this - see the README)."
-                    )
-                }
-            )
-            HorizontalDivider()
-        }
-        if (state.shizukuState == ShizukuState.READY || state.shizukuState == ShizukuState.CONNECTING) {
-            KeyBindingListItem(
-                label = "Map key to D-pad Up",
-                target = KeyBindingTarget.DPAD_UP,
+            KeyBindingRow(
+                target = KeyBindingTarget.CLICK_MODIFIER,
                 state = state,
-                onAction = onAction
-            )
-            HorizontalDivider()
-            KeyBindingListItem(
-                label = "Map key to D-pad Down",
-                target = KeyBindingTarget.DPAD_DOWN,
-                state = state,
-                onAction = onAction
-            )
-            HorizontalDivider()
-            KeyBindingListItem(
-                label = "Map key to D-pad Left",
-                target = KeyBindingTarget.DPAD_LEFT,
-                state = state,
-                onAction = onAction
-            )
-            HorizontalDivider()
-            KeyBindingListItem(
-                label = "Map key to D-pad Right",
-                target = KeyBindingTarget.DPAD_RIGHT,
-                state = state,
-                onAction = onAction
-            )
-            HorizontalDivider()
-            KeyBindingListItem(
-                label = "Map key to D-pad Select",
-                target = KeyBindingTarget.DPAD_SELECT,
-                state = state,
-                onAction = onAction
-            )
-            HorizontalDivider()
-        } else {
-            ListItem(
-                headlineContent = { Text("Requires Shizuku") },
-                supportingContent = {
-                    Text(
-                        if (state.shizukuState == ShizukuState.NEEDS_PERMISSION) {
-                            "Grant BetterKeyNav access to Shizuku to enable D-pad remapping"
-                        } else {
-                            "Install and activate Shizuku (via wireless debugging or root) to enable D-pad remapping"
-                        }
-                    )
-                },
-                trailingContent = {
-                    if (state.shizukuState == ShizukuState.NEEDS_PERMISSION) {
-                        TextButton(onClick = { onAction(SettingsAction.RequestShizukuPermission) }) { Text("Grant") }
-                    }
-                }
-            )
-            HorizontalDivider()
-        }
-        Text(
-            text = "System",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-        )
-        KeyBindingListItem(
-            label = "Open notifications",
-            target = KeyBindingTarget.OPEN_NOTIFICATIONS,
-            state = state,
-            onAction = onAction
-        )
-        HorizontalDivider()
-        KeyBindingListItem(
-            label = "Open quick settings",
-            target = KeyBindingTarget.OPEN_QUICK_SETTINGS,
-            state = state,
-            onAction = onAction
-        )
-        HorizontalDivider()
-    }
-}
-
-@Preview(showBackground = true, name = "All disabled")
-@Composable
-private fun SettingsListPreviewDisabled() {
-    BetterKeyNavTheme {
-        SettingsList(
-            state = SettingsState(),
-            onAction = {}
-        )
-    }
-}
-
-@Preview(showBackground = true, name = "With bindings")
-@Composable
-private fun SettingsListPreviewWithBindings() {
-    BetterKeyNavTheme {
-        SettingsList(
-            state = SettingsState(
-                focusHighlightEnabled = true,
-                jumpToFirst = AndroidKeyEvent.KEYCODE_POUND,
-                jumpToLast = AndroidKeyEvent.KEYCODE_0,
-                dpadUp = AndroidKeyEvent.KEYCODE_W,
-                dpadDown = AndroidKeyEvent.KEYCODE_S,
-                dpadLeft = AndroidKeyEvent.KEYCODE_A,
-                dpadRight = AndroidKeyEvent.KEYCODE_D,
-                dpadSelect = AndroidKeyEvent.KEYCODE_SPACE,
-                quickJumpHintStyle = QuickJumpHintStyle.LETTERS,
-                shizukuState = ShizukuState.READY
-            ),
-            onAction = {}
-        )
-    }
-}
-
-@Preview(showBackground = true, name = "Shizuku needs permission")
-@Composable
-private fun SettingsListPreviewShizukuNeedsPermission() {
-    BetterKeyNavTheme {
-        SettingsList(
-            state = SettingsState(shizukuState = ShizukuState.NEEDS_PERMISSION),
-            onAction = {}
-        )
-    }
-}
-
-/**
- * Like a [ListItem] with a headline/supporting text and a trailing [Switch], but the row and
- * the switch are two separate D-pad focus targets: the text area (left of the switch) opens the
- * per-app filter screen, the switch toggles the feature. A single full-width clickable ListItem
- * makes the switch unreachable by D-pad because it sits inside the row's own focus bounds.
- */
-@Composable
-private fun FocusHighlightListItem(
-    enabled: Boolean,
-    onToggle: (Boolean) -> Unit,
-    onNavigate: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 72.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .clickable(onClick = onNavigate)
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-        ) {
-            Text("Show focus highlight", style = MaterialTheme.typography.bodyLarge)
-            Text(
-                "Draws a border around the focused item, for devices whose skin hides it - " +
-                    "tap to choose which apps this applies to",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                stops = stops,
+                title = "Click modifier",
+                help = "Hold while typing a label to click it. Shift works best.",
+                onEdit = onEdit,
+                dimmed = dimmed
             )
         }
-        Switch(
-            checked = enabled,
-            onCheckedChange = onToggle,
-            modifier = Modifier
-                .padding(end = 16.dp)
-                .dpadFocusHighlight()
-        )
+
+        SettingsSection(number = 2, title = "Navigation") {
+            KeyBindingRow(
+                target = KeyBindingTarget.JUMP_TO_FIRST,
+                state = state,
+                stops = stops,
+                title = "Jump to first",
+                help = "Moves focus to the first item on screen.",
+                onEdit = onEdit,
+                dimmed = dimmed
+            )
+            KeyBindingRow(
+                target = KeyBindingTarget.JUMP_TO_LAST,
+                state = state,
+                stops = stops,
+                title = "Jump to last",
+                help = "Moves focus to the last item on screen.",
+                onEdit = onEdit,
+                dimmed = dimmed
+            )
+            SettingRow(
+                stop = FocusStop.SCROLL_TALL_FOCUS,
+                stops = stops,
+                title = "Scroll through tall items",
+                help = StopHelp(
+                    "Up/Down reveal the rest of a tall item before moving on."
+                ),
+                checked = state.scrollTallFocusEnabled,
+                onClick = { onAction(SettingsAction.SetScrollTallFocus(!state.scrollTallFocusEnabled)) },
+                dimmed = dimmed
+            )
+            SettingRow(
+                stop = FocusStop.FOCUS_HIGHLIGHT,
+                stops = stops,
+                title = "Focus highlight",
+                help = StopHelp("Draws a border around the focused item."),
+                checked = state.focusHighlightEnabled,
+                onClick = { onAction(SettingsAction.SetFocusHighlight(!state.focusHighlightEnabled)) },
+                dimmed = dimmed
+            )
+            LinkRow(
+                stop = FocusStop.FOCUS_HIGHLIGHT_APPS,
+                stops = stops,
+                title = "Focus highlight apps",
+                summary = appFilterSummary(state.focusHighlightAppFilterMode, state.focusHighlightAppList.size),
+                help = "Choose which apps get the focus highlight.",
+                onClick = { onAction(SettingsAction.OpenAppFilter(AppFilterFeature.FOCUS_HIGHLIGHT)) },
+                dimmed = dimmed || !state.focusHighlightEnabled
+            )
+        }
+
+        SettingsSection(number = 3, title = "Touch lock") {
+            KeyBindingRow(
+                target = KeyBindingTarget.TOUCH_LOCK,
+                state = state,
+                stops = stops,
+                title = "Long-press key",
+                help = "Hold to lock or unlock the touchscreen. A tap works as usual.",
+                onEdit = onEdit,
+                dimmed = dimmed
+            )
+            LinkRow(
+                stop = FocusStop.TOUCH_LOCK_APPS,
+                stops = stops,
+                title = "Touch lock apps",
+                summary = appFilterSummary(state.touchLockAppFilterMode, state.touchLockAppList.size),
+                help = "Choose which apps touch lock applies to.",
+                onClick = { onAction(SettingsAction.OpenAppFilter(AppFilterFeature.TOUCH_LOCK)) },
+                dimmed = dimmed
+            )
+        }
+
+        SettingsSection(number = 4, title = "D-pad remapping") {
+            DpadSection(state = state, stops = stops, onAction = onAction, onEdit = onEdit, dimmed = dimmed)
+        }
+
+        SettingsSection(number = 5, title = "System shortcuts") {
+            KeyBindingRow(
+                target = KeyBindingTarget.OPEN_NOTIFICATIONS,
+                state = state,
+                stops = stops,
+                title = "Open notifications",
+                help = "Pulls down the notification shade from anywhere.",
+                onEdit = onEdit,
+                dimmed = dimmed
+            )
+            KeyBindingRow(
+                target = KeyBindingTarget.OPEN_QUICK_SETTINGS,
+                state = state,
+                stops = stops,
+                title = "Open quick settings",
+                help = "Opens quick settings from anywhere.",
+                onEdit = onEdit,
+                dimmed = dimmed
+            )
+        }
     }
-}
 
-@Composable
-private fun KeyBindingListItem(
-    target: KeyBindingTarget,
-    label: String,
-    state: SettingsState,
-    onAction: (SettingsAction) -> Unit,
-    description: String? = null
-) {
-    var showDialog by remember { mutableStateOf(false) }
-    val keyCode = state.keyCodeFor(target)
-
-    ListItem(
-        headlineContent = { Text(label) },
-        supportingContent = description?.let { { Text(it) } },
-        trailingContent = { KeyChip(keyCode, warning = target in state.conflicts) },
-        modifier = Modifier.clickable { showDialog = true }
-    )
-
-    if (showDialog) {
+    editing?.let { target ->
         KeyBindingDialog(
             target = target,
-            currentKeyCode = keyCode,
+            currentKeyCode = state.keyCodeFor(target),
             warningFor = { state.keyWarning(target, it) },
-            onDismiss = { showDialog = false },
-            onConfirm = { newKeyCode ->
-                onAction(SettingsAction.SetKey(target, newKeyCode))
-                showDialog = false
+            onDismiss = { editing = null },
+            onConfirm = { keyCode ->
+                onAction(SettingsAction.SetKey(target, keyCode))
+                editing = null
             }
         )
     }
 }
 
-private fun clickModifierDescription(keyCode: Int?, hintStyle: QuickJumpHintStyle): String {
-    val base = "Hold this key during Quick Jump to click a hinted element instead of focusing it. " +
-        "Shift works best"
-    return if (hintStyle == QuickJumpHintStyle.NUMBERS && ClickModifier.conflictsWithNumberHints(keyCode)) {
-        "$base. Warning: many hardware keyboards need Alt to type digits, so with Numbers hints " +
-            "every pick would click - choose another key or switch to Letters"
-    } else {
-        base
-    }
-}
+/** The first row of each numbered section, for the 1-5 jump keys. */
+val SECTION_FIRST_STOPS = mapOf(
+    1 to FocusStop.QUICK_JUMP_KEY,
+    2 to FocusStop.JUMP_TO_FIRST,
+    3 to FocusStop.TOUCH_LOCK_KEY,
+    4 to FocusStop.DPAD_MODE,
+    5 to FocusStop.OPEN_NOTIFICATIONS
+)
 
 private val QuickJumpHintStyle.label: String
     get() = when (this) {
@@ -378,49 +194,48 @@ private val QuickJumpHintStyle.label: String
         QuickJumpHintStyle.LETTERS -> "Letters"
     }
 
-@Composable
-private fun QuickJumpHintStyleListItem(
-    style: QuickJumpHintStyle,
-    onChange: (QuickJumpHintStyle) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
+private val QuickJumpHintStyle.other: QuickJumpHintStyle
+    get() = when (this) {
+        QuickJumpHintStyle.NUMBERS -> QuickJumpHintStyle.LETTERS
+        QuickJumpHintStyle.LETTERS -> QuickJumpHintStyle.NUMBERS
+    }
 
-    Box {
-        ListItem(
-            headlineContent = { Text("Quick Jump hint style") },
-            supportingContent = {
-                Text(
-                    "Numbers (0-9, 10 per page) or letters (A-Z, 26 per page) - letters suit QWERTY " +
-                        "hardware keyboards better. Keys remapped to D-pad are skipped, since " +
-                        "they browse between pages"
-                )
-            },
-            trailingContent = {
-                Text(
-                    text = style.label,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            },
-            modifier = Modifier.clickable { expanded = true }
-        )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            QuickJumpHintStyle.entries.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(option.label) },
-                    onClick = {
-                        onChange(option)
-                        expanded = false
-                    }
-                )
-            }
-        }
+fun appFilterSummary(mode: AppFilterMode, count: Int): String = when {
+    mode == AppFilterMode.ALL_EXCEPT_SELECTED && count == 0 -> "All apps"
+    mode == AppFilterMode.ALL_EXCEPT_SELECTED -> "All apps except $count"
+    count == 0 -> "No apps - select some"
+    else -> "Only $count app${if (count == 1) "" else "s"}"
+}
+
+@Preview(showBackground = true, name = "Defaults")
+@Composable
+private fun SettingsListPreview() {
+    BetterKeyNavTheme {
+        SettingsList(state = SettingsState(), stops = remember { FocusStops() }, onAction = {})
     }
 }
 
-private fun appFilterSummary(mode: AppFilterMode, count: Int): String = when {
-    mode == AppFilterMode.ALL_EXCEPT_SELECTED && count == 0 -> "Applies in all apps"
-    mode == AppFilterMode.ALL_EXCEPT_SELECTED -> "Applies in all apps except $count selected"
-    count == 0 -> "Applies in no apps - select some"
-    else -> "Applies only in $count selected app${if (count == 1) "" else "s"}"
+@Preview(showBackground = true, name = "With bindings and a conflict", heightDp = 1200)
+@Composable
+private fun SettingsListPreviewWithBindings() {
+    BetterKeyNavTheme {
+        val state = SettingsState(
+            focusHighlightEnabled = true,
+            quickJump = AndroidKeyEvent.KEYCODE_M,
+            touchLockKeyCode = AndroidKeyEvent.KEYCODE_M,
+            clickModifierKeyCode = AndroidKeyEvent.KEYCODE_ALT_LEFT,
+            jumpToFirst = AndroidKeyEvent.KEYCODE_POUND,
+            dpadUp = AndroidKeyEvent.KEYCODE_I,
+            dpadDown = AndroidKeyEvent.KEYCODE_K,
+            dpadLeft = AndroidKeyEvent.KEYCODE_J,
+            dpadRight = AndroidKeyEvent.KEYCODE_L,
+            dpadSelect = AndroidKeyEvent.KEYCODE_SPACE,
+            shizukuState = ShizukuState.READY
+        )
+        SettingsList(
+            state = state.copy(conflicts = KeyConflicts.find(state.keyBindings)),
+            stops = remember { FocusStops() },
+            onAction = {}
+        )
+    }
 }
