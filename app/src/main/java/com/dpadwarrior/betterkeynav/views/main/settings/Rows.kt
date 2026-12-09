@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
@@ -18,7 +16,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RippleDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -28,9 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import com.dpadwarrior.betterkeynav.R
 
 /** Alpha for rows below a paused master switch: still editable, visibly not in effect. */
 private const val DIMMED_ALPHA = 0.45f
@@ -103,9 +98,8 @@ val RowGap = ListItemDefaults.SegmentedGap
  * optional [description] and [warning] under it; [trailing] (a key or value) on the right.
  *
  * With [checked] set the row uses the toggleable overload: Select anywhere on it toggles, and the
- * [Switch] (with a check or close icon, so its state doesn't rely on color) is drawn but not
- * separately focusable. A row that isn't [enabled] uses the library's disabled state, which also
- * takes it out of the D-pad order; its description says why.
+ * stock [Switch] is drawn but not separately focusable. A row that isn't [enabled] uses the
+ * library's disabled state, which also takes it out of the D-pad order; its description says why.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -148,19 +142,7 @@ fun SettingRow(
             enabled = enabled,
             supportingContent = supporting,
             trailingContent = {
-                Switch(
-                    checked = checked,
-                    onCheckedChange = null,
-                    enabled = enabled,
-                    modifier = trailingAlpha,
-                    thumbContent = {
-                        Icon(
-                            painter = painterResource(if (checked) R.drawable.ic_check else R.drawable.ic_close),
-                            contentDescription = null,
-                            modifier = Modifier.size(SwitchDefaults.IconSize)
-                        )
-                    }
-                )
+                Switch(checked = checked, onCheckedChange = null, enabled = enabled, modifier = trailingAlpha)
             },
             colors = colors
         ) {
