@@ -76,6 +76,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         )
     }.combine(shizukuKeyInjector.state) { state, shizukuState ->
         state.copy(shizukuState = shizukuState)
+    }.map { state ->
+        state.copy(conflicts = KeyConflicts.find(state.keyBindings))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsState())
 
     /**
@@ -94,7 +96,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             is SettingsAction.SetScrollTallFocus -> launch { prefs.setScrollTallFocusEnabled(action.enabled) }
             is SettingsAction.SetDpadMode -> launch { prefs.setDpadModeEnabled(action.enabled) }
             is SettingsAction.SetHintStyle -> setQuickJumpHintStyle(action.style)
-            is SettingsAction.SetKey -> launch { setKeyCode(action.target, action.keyCode) }
+            is SettingsAction.SetKey -> launch { bindKey(action.target, action.keyCode) }
             is SettingsAction.SetAppFilterMode -> launch {
                 when (action.feature) {
                     AppFilterFeature.FOCUS_HIGHLIGHT -> prefs.setFocusHighlightAppFilterMode(action.mode)
@@ -117,6 +119,18 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setQuickJumpHintStyle(style: QuickJumpHintStyle) {
         launch { prefs.setQuickJumpHintStyle(style) }
+    }
+
+    /**
+     * One key, one action: binding a key that another action already uses unbinds it there
+     * (the binding dialog warns about this before the user confirms).
+     */
+    private suspend fun bindKey(target: KeyBindingTarget, keyCode: Int?) {
+        if (keyCode != null) {
+            KeyConflicts.ownersOf(keyCode, uiState.value.keyBindings, except = target)
+                .forEach { setKeyCode(it, null) }
+        }
+        setKeyCode(target, keyCode)
     }
 
     private suspend fun setKeyCode(target: KeyBindingTarget, keyCode: Int?) {

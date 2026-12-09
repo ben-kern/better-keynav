@@ -26,7 +26,9 @@ data class SettingsState(
     val dpadSelect: Int? = null,
     val openNotifications: Int? = null,
     val openQuickSettings: Int? = null,
-    val shizukuState: ShizukuState = ShizukuState.UNAVAILABLE
+    val shizukuState: ShizukuState = ShizukuState.UNAVAILABLE,
+    /** Each action whose key is also bound to another, mapped to that other - see [KeyConflicts]. */
+    val conflicts: Map<KeyBindingTarget, KeyBindingTarget> = emptyMap()
 ) {
     val keyBindings: Map<KeyBindingTarget, Int?>
         get() = mapOf(
@@ -45,6 +47,9 @@ data class SettingsState(
         )
 
     fun keyCodeFor(target: KeyBindingTarget): Int? = keyBindings[target]
+
+    val clickModifierTypesDigits: Boolean
+        get() = KeyConflicts.clickModifierTypesDigits(clickModifierKeyCode, quickJumpHintStyle)
 
     fun appFilterMode(feature: AppFilterFeature): AppFilterMode = when (feature) {
         AppFilterFeature.FOCUS_HIGHLIGHT -> focusHighlightAppFilterMode

@@ -81,37 +81,42 @@ fun SettingsList(
         )
         KeyBindingListItem(
             label = "Jump to first element",
-            keyCode = state.jumpToFirst,
-            onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.JUMP_TO_FIRST, it)) }
+            target = KeyBindingTarget.JUMP_TO_FIRST,
+            state = state,
+            onAction = onAction
         )
         HorizontalDivider()
         KeyBindingListItem(
             label = "Jump to last element",
-            keyCode = state.jumpToLast,
-            onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.JUMP_TO_LAST, it)) }
+            target = KeyBindingTarget.JUMP_TO_LAST,
+            state = state,
+            onAction = onAction
         )
         HorizontalDivider()
         KeyBindingListItem(
             label = "Quick Jump",
             description = "Labels every focusable or clickable element on screen - type its key " +
                 "to jump straight to it",
-            keyCode = state.quickJump,
-            onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.QUICK_JUMP, it)) }
+            target = KeyBindingTarget.QUICK_JUMP,
+            state = state,
+            onAction = onAction
         )
         HorizontalDivider()
         KeyBindingListItem(
             label = "Click mode modifier",
             description = clickModifierDescription(state.clickModifierKeyCode, state.quickJumpHintStyle),
-            keyCode = state.clickModifierKeyCode,
-            onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.CLICK_MODIFIER, it)) }
+            target = KeyBindingTarget.CLICK_MODIFIER,
+            state = state,
+            onAction = onAction
         )
         HorizontalDivider()
         KeyBindingListItem(
             label = "Touch lock",
             description = "Long-press this key to block or unblock the touchscreen. A short " +
                 "press still does what the key normally does",
-            keyCode = state.touchLockKeyCode,
-            onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.TOUCH_LOCK, it)) }
+            target = KeyBindingTarget.TOUCH_LOCK,
+            state = state,
+            onAction = onAction
         )
         HorizontalDivider()
         ListItem(
@@ -162,32 +167,37 @@ fun SettingsList(
         if (state.shizukuState == ShizukuState.READY || state.shizukuState == ShizukuState.CONNECTING) {
             KeyBindingListItem(
                 label = "Map key to D-pad Up",
-                keyCode = state.dpadUp,
-                onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.DPAD_UP, it)) }
+                target = KeyBindingTarget.DPAD_UP,
+                state = state,
+                onAction = onAction
             )
             HorizontalDivider()
             KeyBindingListItem(
                 label = "Map key to D-pad Down",
-                keyCode = state.dpadDown,
-                onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.DPAD_DOWN, it)) }
+                target = KeyBindingTarget.DPAD_DOWN,
+                state = state,
+                onAction = onAction
             )
             HorizontalDivider()
             KeyBindingListItem(
                 label = "Map key to D-pad Left",
-                keyCode = state.dpadLeft,
-                onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.DPAD_LEFT, it)) }
+                target = KeyBindingTarget.DPAD_LEFT,
+                state = state,
+                onAction = onAction
             )
             HorizontalDivider()
             KeyBindingListItem(
                 label = "Map key to D-pad Right",
-                keyCode = state.dpadRight,
-                onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.DPAD_RIGHT, it)) }
+                target = KeyBindingTarget.DPAD_RIGHT,
+                state = state,
+                onAction = onAction
             )
             HorizontalDivider()
             KeyBindingListItem(
                 label = "Map key to D-pad Select",
-                keyCode = state.dpadSelect,
-                onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.DPAD_SELECT, it)) }
+                target = KeyBindingTarget.DPAD_SELECT,
+                state = state,
+                onAction = onAction
             )
             HorizontalDivider()
         } else {
@@ -218,14 +228,16 @@ fun SettingsList(
         )
         KeyBindingListItem(
             label = "Open notifications",
-            keyCode = state.openNotifications,
-            onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.OPEN_NOTIFICATIONS, it)) }
+            target = KeyBindingTarget.OPEN_NOTIFICATIONS,
+            state = state,
+            onAction = onAction
         )
         HorizontalDivider()
         KeyBindingListItem(
             label = "Open quick settings",
-            keyCode = state.openQuickSettings,
-            onChange = { onAction(SettingsAction.SetKey(KeyBindingTarget.OPEN_QUICK_SETTINGS, it)) }
+            target = KeyBindingTarget.OPEN_QUICK_SETTINGS,
+            state = state,
+            onAction = onAction
         )
         HorizontalDivider()
     }
@@ -319,26 +331,30 @@ private fun FocusHighlightListItem(
 
 @Composable
 private fun KeyBindingListItem(
+    target: KeyBindingTarget,
     label: String,
-    keyCode: Int?,
-    onChange: (Int?) -> Unit,
+    state: SettingsState,
+    onAction: (SettingsAction) -> Unit,
     description: String? = null
 ) {
     var showDialog by remember { mutableStateOf(false) }
+    val keyCode = state.keyCodeFor(target)
 
     ListItem(
         headlineContent = { Text(label) },
         supportingContent = description?.let { { Text(it) } },
-        trailingContent = { KeyChip(keyCode) },
+        trailingContent = { KeyChip(keyCode, warning = target in state.conflicts) },
         modifier = Modifier.clickable { showDialog = true }
     )
 
     if (showDialog) {
         KeyBindingDialog(
+            target = target,
             currentKeyCode = keyCode,
+            warningFor = { state.keyWarning(target, it) },
             onDismiss = { showDialog = false },
             onConfirm = { newKeyCode ->
-                onChange(newKeyCode)
+                onAction(SettingsAction.SetKey(target, newKeyCode))
                 showDialog = false
             }
         )
