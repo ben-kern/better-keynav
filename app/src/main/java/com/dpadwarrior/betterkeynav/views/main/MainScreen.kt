@@ -1,26 +1,32 @@
 package com.dpadwarrior.betterkeynav.views.main
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.dpadwarrior.betterkeynav.accessibility.QuickJumpHintStyle
 import com.dpadwarrior.betterkeynav.views.BetterKeyNavTheme
+import com.dpadwarrior.betterkeynav.views.main.settings.FocusStop
+import com.dpadwarrior.betterkeynav.views.main.settings.FocusStops
+import com.dpadwarrior.betterkeynav.views.main.settings.SettingRow
+import com.dpadwarrior.betterkeynav.views.main.settings.SettingsAction
 import com.dpadwarrior.betterkeynav.views.main.settings.SettingsList
+import com.dpadwarrior.betterkeynav.views.main.settings.SettingsSection
 import com.dpadwarrior.betterkeynav.views.main.settings.SettingsState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -28,109 +34,81 @@ import com.dpadwarrior.betterkeynav.views.main.settings.SettingsState
 fun MainScreen(
     serviceEnabled: Boolean,
     showRestrictedSettingsStep: Boolean,
-    onEnableClick: () -> Unit,
-    onOpenAppInfoClick: () -> Unit,
     settingsState: SettingsState,
-    onAppEnabledToggle: (Boolean) -> Unit,
-    onJumpToFirstChange: (Int?) -> Unit,
-    onJumpToLastChange: (Int?) -> Unit,
-    onQuickJumpChange: (Int?) -> Unit,
-    onQuickJumpHintStyleChange: (QuickJumpHintStyle) -> Unit,
-    onClickModifierKeyChange: (Int?) -> Unit,
-    onTouchLockKeyChange: (Int?) -> Unit,
-    onNavigateToTouchLockAppFilter: () -> Unit,
-    onFocusHighlightToggle: (Boolean) -> Unit,
-    onNavigateToFocusHighlightAppFilter: () -> Unit,
-    onScrollTallFocusToggle: (Boolean) -> Unit,
-    onDpadUpChange: (Int?) -> Unit,
-    onDpadDownChange: (Int?) -> Unit,
-    onDpadLeftChange: (Int?) -> Unit,
-    onDpadRightChange: (Int?) -> Unit,
-    onDpadSelectChange: (Int?) -> Unit,
-    onDpadModeToggle: (Boolean) -> Unit,
-    onOpenNotificationsChange: (Int?) -> Unit,
-    onOpenQuickSettingsChange: (Int?) -> Unit,
-    onRequestShizukuPermission: () -> Unit
+    stops: FocusStops,
+    onAction: (SettingsAction) -> Unit,
+    modifier: Modifier = Modifier,
+    pendingFocus: FocusStop? = null,
+    onPendingFocusHandled: () -> Unit = {}
 ) {
+    LaunchedEffect(pendingFocus) {
+        val stop = pendingFocus ?: return@LaunchedEffect
+        // Wait a frame so rows composed in this same pass (e.g. right after the setup card
+        // went away) are attached before focus is requested.
+        withFrameNanos {}
+        if (!stops.request(stop)) stops.request(FocusStop.QUICK_JUMP_KEY)
+        onPendingFocusHandled()
+    }
+
     Scaffold(
-        topBar = {
-            TopAppBar(title = { Text("BetterKeyNav") })
-        }
+        modifier = modifier,
+        topBar = { TopAppBar(title = { Text("BetterKeyNav") }) }
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.Top
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 8.dp)
         ) {
             if (!serviceEnabled) {
                 AccessibilitySetupCard(
                     showRestrictedSettingsStep = showRestrictedSettingsStep,
-                    onOpenAppInfoClick = onOpenAppInfoClick,
-                    onOpenAccessibilitySettingsClick = onEnableClick
+                    onOpenAppInfoClick = { onAction(SettingsAction.OpenAppInfo) },
+                    onOpenAccessibilitySettingsClick = { onAction(SettingsAction.OpenAccessibilitySettings) },
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    appInfoButtonModifier = Modifier.focusStop(FocusStop.SETUP_APP_INFO, stops),
+                    accessibilitySettingsButtonModifier = Modifier.focusStop(FocusStop.SETUP_ACCESSIBILITY, stops)
                 )
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(8.dp))
+            } else {
+                SettingsSection(title = null, modifier = Modifier.padding(top = 8.dp)) {
+                    row {
+                        SettingRow(
+                            stop = FocusStop.MASTER_SWITCH,
+                            stops = stops,
+                            title = "BetterKeyNav",
+                            description = if (settingsState.appEnabled) {
+                                "On. Pausing keeps your settings"
+                            } else {
+                                "Paused - keys work as normal"
+                            },
+                            checked = settingsState.appEnabled,
+                            onClick = { onAction(SettingsAction.SetAppEnabled(!settingsState.appEnabled)) }
+                        )
+                    }
+                }
             }
 
-            SettingsList(
-                state = settingsState,
-                onAppEnabledToggle = onAppEnabledToggle,
-                onJumpToFirstChange = onJumpToFirstChange,
-                onJumpToLastChange = onJumpToLastChange,
-                onQuickJumpChange = onQuickJumpChange,
-                onQuickJumpHintStyleChange = onQuickJumpHintStyleChange,
-                onClickModifierKeyChange = onClickModifierKeyChange,
-                onTouchLockKeyChange = onTouchLockKeyChange,
-                onNavigateToTouchLockAppFilter = onNavigateToTouchLockAppFilter,
-                onFocusHighlightToggle = onFocusHighlightToggle,
-                onNavigateToFocusHighlightAppFilter = onNavigateToFocusHighlightAppFilter,
-                onScrollTallFocusToggle = onScrollTallFocusToggle,
-                onDpadUpChange = onDpadUpChange,
-                onDpadDownChange = onDpadDownChange,
-                onDpadLeftChange = onDpadLeftChange,
-                onDpadRightChange = onDpadRightChange,
-                onDpadSelectChange = onDpadSelectChange,
-                onDpadModeToggle = onDpadModeToggle,
-                onOpenNotificationsChange = onOpenNotificationsChange,
-                onOpenQuickSettingsChange = onOpenQuickSettingsChange,
-                onRequestShizukuPermission = onRequestShizukuPermission
-            )
+            SettingsList(state = settingsState, stops = stops, onAction = onAction)
         }
     }
 }
 
-@Preview(showBackground = true)
+private fun Modifier.focusStop(stop: FocusStop, stops: FocusStops): Modifier =
+    onFocusChanged { stops.onFocusChanged(stop, it.isFocused) }
+        .focusRequester(stops.requester(stop))
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 400)
 @Composable
 fun MainScreenPreview() {
     BetterKeyNavTheme {
         MainScreen(
-            serviceEnabled = false,
+            serviceEnabled = true,
             showRestrictedSettingsStep = false,
-            onEnableClick = {},
-            onOpenAppInfoClick = {},
             settingsState = SettingsState(),
-            onAppEnabledToggle = {},
-            onJumpToFirstChange = {},
-            onJumpToLastChange = {},
-            onQuickJumpChange = {},
-            onQuickJumpHintStyleChange = {},
-            onClickModifierKeyChange = {},
-            onTouchLockKeyChange = {},
-            onNavigateToTouchLockAppFilter = {},
-            onFocusHighlightToggle = {},
-            onNavigateToFocusHighlightAppFilter = {},
-            onScrollTallFocusToggle = {},
-            onDpadUpChange = {},
-            onDpadDownChange = {},
-            onDpadLeftChange = {},
-            onDpadRightChange = {},
-            onDpadSelectChange = {},
-            onDpadModeToggle = {},
-            onOpenNotificationsChange = {},
-            onOpenQuickSettingsChange = {},
-            onRequestShizukuPermission = {}
+            stops = remember { FocusStops() },
+            onAction = {}
         )
     }
 }

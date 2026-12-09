@@ -26,5 +26,35 @@ data class SettingsState(
     val dpadSelect: Int? = null,
     val openNotifications: Int? = null,
     val openQuickSettings: Int? = null,
-    val shizukuState: ShizukuState = ShizukuState.UNAVAILABLE
-)
+    val shizukuState: ShizukuState = ShizukuState.UNAVAILABLE,
+    /** Each action whose key is also bound to another, mapped to that other - see [KeyConflicts]. */
+    val conflicts: Map<KeyBindingTarget, KeyBindingTarget> = emptyMap()
+) {
+    val keyBindings: Map<KeyBindingTarget, Int?>
+        get() = mapOf(
+            KeyBindingTarget.QUICK_JUMP to quickJump,
+            KeyBindingTarget.CLICK_MODIFIER to clickModifierKeyCode,
+            KeyBindingTarget.JUMP_TO_FIRST to jumpToFirst,
+            KeyBindingTarget.JUMP_TO_LAST to jumpToLast,
+            KeyBindingTarget.TOUCH_LOCK to touchLockKeyCode,
+            KeyBindingTarget.DPAD_UP to dpadUp,
+            KeyBindingTarget.DPAD_DOWN to dpadDown,
+            KeyBindingTarget.DPAD_LEFT to dpadLeft,
+            KeyBindingTarget.DPAD_RIGHT to dpadRight,
+            KeyBindingTarget.DPAD_SELECT to dpadSelect,
+            KeyBindingTarget.OPEN_NOTIFICATIONS to openNotifications,
+            KeyBindingTarget.OPEN_QUICK_SETTINGS to openQuickSettings
+        )
+
+    fun keyCodeFor(target: KeyBindingTarget): Int? = keyBindings[target]
+
+    fun appFilterMode(feature: AppFilterFeature): AppFilterMode = when (feature) {
+        AppFilterFeature.FOCUS_HIGHLIGHT -> focusHighlightAppFilterMode
+        AppFilterFeature.TOUCH_LOCK -> touchLockAppFilterMode
+    }
+
+    fun appFilterApps(feature: AppFilterFeature): Set<String> = when (feature) {
+        AppFilterFeature.FOCUS_HIGHLIGHT -> focusHighlightAppList
+        AppFilterFeature.TOUCH_LOCK -> touchLockAppList
+    }
+}

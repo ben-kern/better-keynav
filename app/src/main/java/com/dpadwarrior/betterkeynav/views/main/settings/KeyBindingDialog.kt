@@ -1,11 +1,12 @@
 package com.dpadwarrior.betterkeynav.views.main.settings
 
 import android.view.KeyEvent as AndroidKeyEvent
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -23,16 +24,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.foundation.focusable
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import com.dpadwarrior.betterkeynav.accessibility.BetterKeyNavAccessibilityService
+import com.dpadwarrior.betterkeynav.views.dpadFocusHighlight
 
+/**
+ * Captures one hardware key for [target]. While the key area is focused the accessibility
+ * service passes every key through untouched, so even a key that's remapped or bound to
+ * something else can be captured. Once a key is caught, focus moves to Set and the service is
+ * back to normal, so remapped D-pad keys can reach Clear / Cancel / Set; moving back up to the
+ * key area listens again.
+ *
+ * [warningFor] explains what's wrong with a captured key (already used elsewhere), or returns
+ * null.
+ */
 @Composable
 fun KeyBindingDialog(
+    target: KeyBindingTarget,
     currentKeyCode: Int?,
+    warningFor: (Int) -> String?,
     onDismiss: () -> Unit,
     onConfirm: (Int?) -> Unit
 ) {
@@ -41,8 +54,8 @@ fun KeyBindingDialog(
     val listenFocusRequester = remember { FocusRequester() }
     val confirmFocusRequester = remember { FocusRequester() }
 
-    DisposableEffect(Unit) {
-        BetterKeyNavAccessibilityService.isCapturingKey = true
+    DisposableEffect(isListening) {
+        BetterKeyNavAccessibilityService.isCapturingKey = isListening
         onDispose { BetterKeyNavAccessibilityService.isCapturingKey = false }
     }
 
@@ -51,62 +64,74 @@ fun KeyBindingDialog(
         else confirmFocusRequester.requestFocus()
     }
 
+    val warning = capturedKeyCode?.let(warningFor)
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Set key binding") },
+        title = { Text("Set key for ${target.label}") },
         text = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Text(
-                    text = "Press any key on your remote or keyboard.",
+                    text = if (isListening) "Press any key on your keyboard." else "Move up to press a different key.",
                     style = MaterialTheme.typography.bodyMedium
                 )
-                Spacer(modifier = Modifier.height(16.dp))
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .dpadFocusHighlight()
                         .onFocusChanged { if (it.isFocused) isListening = true }
                         .focusRequester(listenFocusRequester)
                         .focusable()
                         .onKeyEvent { event ->
-                            if (isListening && event.type == KeyEventType.KeyDown) {
-                                val keyCode = event.nativeKeyEvent.keyCode
-                                if (keyCode == AndroidKeyEvent.KEYCODE_BACK) {
-                                    capturedKeyCode = null
-                                } else {
-                                    capturedKeyCode = keyCode
-                                    isListening = false
-                                }
-                                true
-                            } else false
+                            if (!isListening || event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                            val keyCode = event.nativeKeyEvent.keyCode
+                            // Back stays Back, so the dialog can always be dismissed.
+                            if (keyCode == AndroidKeyEvent.KEYCODE_BACK) return@onKeyEvent false
+                            capturedKeyCode = keyCode
+                            isListening = false
+                            true
                         }
-                        .padding(vertical = 12.dp),
+                        .padding(horizontal = 24.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = capturedKeyCode
-                            ?.let { AndroidKeyEvent.keyCodeToString(it).removePrefix("KEYCODE_") }
-                            ?: "—",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = if (capturedKeyCode != null)
-                            MaterialTheme.colorScheme.primary
-                        else
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    KeyLabel(capturedKeyCode, textStyle = MaterialTheme.typography.headlineMedium)
                 }
+                // Reserves two lines so a warning appearing doesn't resize the dialog.
+                Text(
+                    text = warning.orEmpty(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    minLines = 2,
+                    maxLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         },
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(capturedKeyCode) },
-                modifier = Modifier.focusRequester(confirmFocusRequester)
+                modifier = Modifier.dpadFocusHighlight().focusRequester(confirmFocusRequester)
             ) {
                 Text("Set")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
+            Row {
+                TextButton(onClick = { onConfirm(null) }, modifier = Modifier.dpadFocusHighlight()) {
+                    Text("Clear")
+                }
+                TextButton(onClick = onDismiss, modifier = Modifier.dpadFocusHighlight()) {
+                    Text("Cancel")
+                }
             }
         }
     )
+}
+
+/** The warning [KeyBindingDialog] shows for [keyCode] when binding it to [target]. */
+fun SettingsState.keyWarning(target: KeyBindingTarget, keyCode: Int): String? {
+    val owner = KeyConflicts.ownersOf(keyCode, keyBindings, except = target).firstOrNull()
+    return owner?.let { "Already used by ${it.label}. Set will remove it there." }
 }

@@ -5,7 +5,6 @@ import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dpadwarrior.betterkeynav.BetterKeyNav
-import com.dpadwarrior.betterkeynav.accessibility.AppFilterMode
 import com.dpadwarrior.betterkeynav.accessibility.QuickJumpHintStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -77,6 +76,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         )
     }.combine(shizukuKeyInjector.state) { state, shizukuState ->
         state.copy(shizukuState = shizukuState)
+    }.map { state ->
+        state.copy(conflicts = KeyConflicts.find(state.keyBindings))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsState())
 
     /**
@@ -88,28 +89,69 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         .map { isSet -> !isSet }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun setAppEnabled(enabled: Boolean) {
-        viewModelScope.launch { prefs.setAppEnabled(enabled) }
+    fun onAction(action: SettingsAction) {
+        when (action) {
+            is SettingsAction.SetAppEnabled -> launch { prefs.setAppEnabled(action.enabled) }
+            is SettingsAction.SetFocusHighlight -> launch { prefs.setFocusHighlightEnabled(action.enabled) }
+            is SettingsAction.SetScrollTallFocus -> launch { prefs.setScrollTallFocusEnabled(action.enabled) }
+            is SettingsAction.SetDpadMode -> launch { prefs.setDpadModeEnabled(action.enabled) }
+            is SettingsAction.SetHintStyle -> setQuickJumpHintStyle(action.style)
+            is SettingsAction.SetKey -> launch { bindKey(action.target, action.keyCode) }
+            is SettingsAction.SetAppFilterMode -> launch {
+                when (action.feature) {
+                    AppFilterFeature.FOCUS_HIGHLIGHT -> prefs.setFocusHighlightAppFilterMode(action.mode)
+                    AppFilterFeature.TOUCH_LOCK -> prefs.setTouchLockAppFilterMode(action.mode)
+                }
+            }
+            is SettingsAction.SetAppFilterApps -> launch {
+                when (action.feature) {
+                    AppFilterFeature.FOCUS_HIGHLIGHT -> prefs.setFocusHighlightAppList(action.packages)
+                    AppFilterFeature.TOUCH_LOCK -> prefs.setTouchLockAppList(action.packages)
+                }
+            }
+            SettingsAction.RequestShizukuPermission -> shizukuKeyInjector.requestPermission()
+            // Navigation - handled by the activity, never forwarded here.
+            is SettingsAction.OpenAppFilter,
+            SettingsAction.OpenAccessibilitySettings,
+            SettingsAction.OpenAppInfo -> Unit
+        }
     }
 
-    fun setFocusHighlightEnabled(enabled: Boolean) {
-        viewModelScope.launch { prefs.setFocusHighlightEnabled(enabled) }
+    fun setQuickJumpHintStyle(style: QuickJumpHintStyle) {
+        launch { prefs.setQuickJumpHintStyle(style) }
     }
 
-    fun setDpadModeEnabled(enabled: Boolean) {
-        viewModelScope.launch { prefs.setDpadModeEnabled(enabled) }
+    /**
+     * One key, one action: binding a key that another action already uses unbinds it there
+     * (the binding dialog warns about this before the user confirms).
+     */
+    private suspend fun bindKey(target: KeyBindingTarget, keyCode: Int?) {
+        if (keyCode != null) {
+            KeyConflicts.ownersOf(keyCode, uiState.value.keyBindings, except = target)
+                .forEach { setKeyCode(it, null) }
+        }
+        setKeyCode(target, keyCode)
     }
 
-    fun setScrollTallFocusEnabled(enabled: Boolean) {
-        viewModelScope.launch { prefs.setScrollTallFocusEnabled(enabled) }
+    private suspend fun setKeyCode(target: KeyBindingTarget, keyCode: Int?) {
+        when (target) {
+            KeyBindingTarget.QUICK_JUMP -> prefs.setQuickJumpKeyCode(keyCode)
+            KeyBindingTarget.CLICK_MODIFIER -> prefs.setClickModifierKeyCode(keyCode)
+            KeyBindingTarget.JUMP_TO_FIRST -> prefs.setJumpToFirstKeyCode(keyCode)
+            KeyBindingTarget.JUMP_TO_LAST -> prefs.setJumpToLastKeyCode(keyCode)
+            KeyBindingTarget.TOUCH_LOCK -> prefs.setTouchLockKeyCode(keyCode)
+            KeyBindingTarget.DPAD_UP -> prefs.setDpadUpKeyCode(keyCode)
+            KeyBindingTarget.DPAD_DOWN -> prefs.setDpadDownKeyCode(keyCode)
+            KeyBindingTarget.DPAD_LEFT -> prefs.setDpadLeftKeyCode(keyCode)
+            KeyBindingTarget.DPAD_RIGHT -> prefs.setDpadRightKeyCode(keyCode)
+            KeyBindingTarget.DPAD_SELECT -> prefs.setDpadSelectKeyCode(keyCode)
+            KeyBindingTarget.OPEN_NOTIFICATIONS -> prefs.setOpenNotificationsKeyCode(keyCode)
+            KeyBindingTarget.OPEN_QUICK_SETTINGS -> prefs.setOpenQuickSettingsKeyCode(keyCode)
+        }
     }
 
-    fun setFocusHighlightAppFilterMode(mode: AppFilterMode) {
-        viewModelScope.launch { prefs.setFocusHighlightAppFilterMode(mode) }
-    }
-
-    fun setFocusHighlightAppList(packages: Set<String>) {
-        viewModelScope.launch { prefs.setFocusHighlightAppList(packages) }
+    private fun launch(block: suspend () -> Unit) {
+        viewModelScope.launch { block() }
     }
 
     suspend fun loadInstalledApps(): List<InstalledApp> = withContext(Dispatchers.IO) {
@@ -125,70 +167,6 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 )
             }
             .sortedBy { it.label.lowercase() }
-    }
-
-    fun setJumpToFirst(keyCode: Int?) {
-        viewModelScope.launch { prefs.setJumpToFirstKeyCode(keyCode) }
-    }
-
-    fun setJumpToLast(keyCode: Int?) {
-        viewModelScope.launch { prefs.setJumpToLastKeyCode(keyCode) }
-    }
-
-    fun setQuickJump(keyCode: Int?) {
-        viewModelScope.launch { prefs.setQuickJumpKeyCode(keyCode) }
-    }
-
-    fun setQuickJumpHintStyle(style: QuickJumpHintStyle) {
-        viewModelScope.launch { prefs.setQuickJumpHintStyle(style) }
-    }
-
-    fun setClickModifierKeyCode(keyCode: Int?) {
-        viewModelScope.launch { prefs.setClickModifierKeyCode(keyCode) }
-    }
-
-    fun setTouchLockKeyCode(keyCode: Int?) {
-        viewModelScope.launch { prefs.setTouchLockKeyCode(keyCode) }
-    }
-
-    fun setTouchLockAppFilterMode(mode: AppFilterMode) {
-        viewModelScope.launch { prefs.setTouchLockAppFilterMode(mode) }
-    }
-
-    fun setTouchLockAppList(packages: Set<String>) {
-        viewModelScope.launch { prefs.setTouchLockAppList(packages) }
-    }
-
-    fun setDpadUp(keyCode: Int?) {
-        viewModelScope.launch { prefs.setDpadUpKeyCode(keyCode) }
-    }
-
-    fun setDpadDown(keyCode: Int?) {
-        viewModelScope.launch { prefs.setDpadDownKeyCode(keyCode) }
-    }
-
-    fun setDpadLeft(keyCode: Int?) {
-        viewModelScope.launch { prefs.setDpadLeftKeyCode(keyCode) }
-    }
-
-    fun setDpadRight(keyCode: Int?) {
-        viewModelScope.launch { prefs.setDpadRightKeyCode(keyCode) }
-    }
-
-    fun setDpadSelect(keyCode: Int?) {
-        viewModelScope.launch { prefs.setDpadSelectKeyCode(keyCode) }
-    }
-
-    fun setOpenNotifications(keyCode: Int?) {
-        viewModelScope.launch { prefs.setOpenNotificationsKeyCode(keyCode) }
-    }
-
-    fun setOpenQuickSettings(keyCode: Int?) {
-        viewModelScope.launch { prefs.setOpenQuickSettingsKeyCode(keyCode) }
-    }
-
-    fun requestShizukuPermission() {
-        shizukuKeyInjector.requestPermission()
     }
 }
 

@@ -46,7 +46,9 @@ fun AccessibilitySetupCard(
     showRestrictedSettingsStep: Boolean,
     onOpenAppInfoClick: () -> Unit,
     onOpenAccessibilitySettingsClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    appInfoButtonModifier: Modifier = Modifier,
+    accessibilitySettingsButtonModifier: Modifier = Modifier
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -68,20 +70,26 @@ fun AccessibilitySetupCard(
                     text = "Open App info, tap the three-dot menu at the top right and choose " +
                         "Allow restricted settings. Not there? Try step 2 once, then come back.",
                     buttonLabel = "Open App info",
-                    onClick = onOpenAppInfoClick
+                    onClick = onOpenAppInfoClick,
+                    buttonModifier = appInfoButtonModifier
                 )
                 SetupStep(
                     number = 2,
                     text = ENABLE_SERVICE_TEXT,
                     buttonLabel = "Open Accessibility settings",
-                    onClick = onOpenAccessibilitySettingsClick
+                    onClick = onOpenAccessibilitySettingsClick,
+                    buttonModifier = accessibilitySettingsButtonModifier
                 )
             } else {
                 Text(
                     text = ENABLE_SERVICE_TEXT,
                     style = MaterialTheme.typography.bodyMedium
                 )
-                StepButton(label = "Open Accessibility settings", onClick = onOpenAccessibilitySettingsClick)
+                StepButton(
+                    label = "Open Accessibility settings",
+                    onClick = onOpenAccessibilitySettingsClick,
+                    modifier = accessibilitySettingsButtonModifier
+                )
             }
         }
     }
@@ -113,7 +121,8 @@ private fun SetupStep(
     text: String,
     buttonLabel: String,
     onClick: () -> Unit,
-    label: String? = null
+    label: String? = null,
+    buttonModifier: Modifier = Modifier
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
@@ -137,20 +146,21 @@ private fun SetupStep(
                 )
             }
             Text(text = text, style = MaterialTheme.typography.bodyMedium)
-            StepButton(label = buttonLabel, onClick = onClick)
+            StepButton(label = buttonLabel, onClick = onClick, modifier = buttonModifier)
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun StepButton(label: String, onClick: () -> Unit) {
+private fun StepButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     // dpadFocusHighlight goes in the button's modifier so it sits before the button's own
-    // clickable (the focus target) and sees its focus state.
+    // clickable (the focus target) and sees its focus state. So does [modifier], which the
+    // caller uses to move focus to the button.
     Button(
         onClick = onClick,
         shapes = ButtonDefaults.shapes(),
-        modifier = Modifier.dpadFocusHighlight()
+        modifier = Modifier.dpadFocusHighlight().then(modifier)
     ) {
         Text(label)
     }
