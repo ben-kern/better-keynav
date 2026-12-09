@@ -16,7 +16,7 @@ import com.dpadwarrior.betterkeynav.shizuku.ShizukuState
 import com.dpadwarrior.betterkeynav.views.BetterKeyNavTheme
 
 /**
- * The numbered settings sections, one D-pad focus stop per row. Rows below a paused master
+ * The settings sections, one D-pad focus stop per row. Rows below a paused master
  * switch are dimmed but stay editable.
  */
 @Composable
@@ -30,7 +30,7 @@ fun SettingsList(
     val dimmed = !state.appEnabled
 
     Column {
-        SettingsSection(number = 1, title = "Quick Jump") {
+        SettingsSection(title = "Quick Jump") {
             KeyBindingRow(
                 target = KeyBindingTarget.QUICK_JUMP,
                 state = state,
@@ -68,7 +68,7 @@ fun SettingsList(
             )
         }
 
-        SettingsSection(number = 2, title = "Navigation") {
+        SettingsSection(title = "Navigation") {
             KeyBindingRow(
                 target = KeyBindingTarget.JUMP_TO_FIRST,
                 state = state,
@@ -118,7 +118,7 @@ fun SettingsList(
             )
         }
 
-        SettingsSection(number = 3, title = "Touch lock") {
+        SettingsSection(title = "Touch lock") {
             KeyBindingRow(
                 target = KeyBindingTarget.TOUCH_LOCK,
                 state = state,
@@ -139,11 +139,11 @@ fun SettingsList(
             )
         }
 
-        SettingsSection(number = 4, title = "D-pad remapping") {
+        SettingsSection(title = "D-pad remapping") {
             DpadSection(state = state, stops = stops, onAction = onAction, onEdit = onEdit, dimmed = dimmed)
         }
 
-        SettingsSection(number = 5, title = "System shortcuts") {
+        SettingsSection(title = "System shortcuts") {
             KeyBindingRow(
                 target = KeyBindingTarget.OPEN_NOTIFICATIONS,
                 state = state,
@@ -178,15 +178,6 @@ fun SettingsList(
         )
     }
 }
-
-/** The first row of each numbered section, for the 1-5 jump keys. */
-val SECTION_FIRST_STOPS = mapOf(
-    1 to FocusStop.QUICK_JUMP_KEY,
-    2 to FocusStop.JUMP_TO_FIRST,
-    3 to FocusStop.TOUCH_LOCK_KEY,
-    4 to FocusStop.DPAD_MODE,
-    5 to FocusStop.OPEN_NOTIFICATIONS
-)
 
 private val QuickJumpHintStyle.label: String
     get() = when (this) {
