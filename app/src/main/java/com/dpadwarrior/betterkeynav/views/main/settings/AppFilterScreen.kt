@@ -217,7 +217,8 @@ fun AppFilterScreen(
             } else {
                 val (selectedFirst, others) = currentApps.partition { it.packageName in pinnedSelection }
                 if (selectedFirst.isNotEmpty()) {
-                    item(key = "selected-header") { SectionLabel("Selected (${selectedPackages.size})") }
+                    // Counts the rows listed below it (the pinned selection), not the live one.
+                    item(key = "selected-header") { SectionLabel("Selected (${selectedFirst.size})") }
                     appItems(selectedFirst, selectedPackages, firstResultRequester, toggle, onAppFocused)
                     item(key = "all-header") { SectionLabel("All apps") }
                     appItems(others, selectedPackages, null, toggle, onAppFocused)
