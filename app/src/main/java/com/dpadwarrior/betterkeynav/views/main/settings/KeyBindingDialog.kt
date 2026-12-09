@@ -96,7 +96,7 @@ fun KeyBindingDialog(
                         .padding(horizontal = 24.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    KeyChip(capturedKeyCode, textStyle = MaterialTheme.typography.headlineSmall)
+                    KeyLabel(capturedKeyCode, textStyle = MaterialTheme.typography.headlineMedium)
                 }
                 // Reserves two lines so a warning appearing doesn't resize the dialog.
                 Text(

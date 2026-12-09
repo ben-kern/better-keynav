@@ -34,7 +34,7 @@ private const val DIMMED_ALPHA = 0.45f
 
 /**
  * One settings row = exactly one D-pad focus stop. Title plus at most a one-line [summary] on
- * the left, [trailing] (a key chip, switch or value) on the right; the longer explanation lives
+ * the left, [trailing] (a key, switch or value) on the right; the longer explanation lives
  * in [help] and is shown in the [HelpStrip] while the row is focused.
  *
  * With [checked] set the row is a switch: Select anywhere on it toggles, and the [Switch] itself
@@ -130,7 +130,7 @@ fun KeyBindingRow(
         onClick = { onEdit(target) },
         dimmed = dimmed
     ) {
-        KeyChip(keyCode, warning = warning != null)
+        KeyLabel(keyCode, warning = warning != null)
     }
 }
 
