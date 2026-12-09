@@ -1,5 +1,7 @@
 package com.dpadwarrior.betterkeynav.views.main.settings
 
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +15,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LocalRippleThemeConfiguration
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.RippleDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
@@ -75,17 +78,43 @@ fun groupedRowColors(dimmed: Boolean = false): ListItemColors {
 
 /**
  * Turns on Material 3's inset focus ring (RippleDefaults.InsetFocusRingThemeConfiguration) for
- * the list rows in [content]. SegmentedListItem's default focus indication is a ~10% state layer
- * plus a slightly rounder shape, which is too faint to follow on the Titan 2's screen; the ring
- * is the library's own stronger indicator (2dp secondary + 3dp onSecondary strokes on the row's
- * focused shape), not a custom overlay.
+ * the list rows in [content]. SegmentedListItem's default focus indication is a ~10% state layer,
+ * which is too faint to follow on the Titan 2's screen; the ring is the library's own stronger
+ * indicator (2dp secondary + 3dp onSecondary strokes on the row's shape), not a custom overlay.
+ *
+ * The ring grows in with the theme's fastSpatialSpec, which lags behind fast D-pad presses, so
+ * the rows get a motion scheme where that spec snaps ([FocusSnapMotionScheme]) and the ring is
+ * there on the first frame. Nothing else in a row uses it on focus (the focused shape equals the
+ * resting one); controls inside a row get the theme's motion back via [ThemeMotion].
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ListFocusRing(content: @Composable () -> Unit) {
-    CompositionLocalProvider(
-        LocalRippleThemeConfiguration provides RippleDefaults.InsetFocusRingThemeConfiguration,
-        content = content
-    )
+    val motionScheme = MaterialTheme.motionScheme
+    val snapping = remember(motionScheme) { FocusSnapMotionScheme(motionScheme) }
+    MaterialTheme(motionScheme = snapping) {
+        CompositionLocalProvider(
+            LocalRippleThemeConfiguration provides RippleDefaults.InsetFocusRingThemeConfiguration,
+            content = content
+        )
+    }
+}
+
+/** The theme's [base] motion with fastSpatialSpec snapping - see [ListFocusRing]. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private class FocusSnapMotionScheme(val base: MotionScheme) : MotionScheme by base {
+    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = snap()
+}
+
+/**
+ * Restores the theme's own motion for [content] inside a [ListFocusRing] row, e.g. so a Switch
+ * thumb still slides.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ThemeMotion(content: @Composable () -> Unit) {
+    val motionScheme = MaterialTheme.motionScheme
+    MaterialTheme(motionScheme = (motionScheme as? FocusSnapMotionScheme)?.base ?: motionScheme, content = content)
 }
 
 /** Spacing between the rows of a group. */
@@ -142,7 +171,9 @@ fun SettingRow(
             enabled = enabled,
             supportingContent = supporting,
             trailingContent = {
-                Switch(checked = checked, onCheckedChange = null, enabled = enabled, modifier = trailingAlpha)
+                ThemeMotion {
+                    Switch(checked = checked, onCheckedChange = null, enabled = enabled, modifier = trailingAlpha)
+                }
             },
             colors = colors
         ) {

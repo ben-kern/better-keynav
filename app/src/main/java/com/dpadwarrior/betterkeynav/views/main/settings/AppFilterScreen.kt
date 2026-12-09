@@ -369,7 +369,7 @@ private fun LazyListScope.appItems(
                     modifier = Modifier.size(32.dp)
                 )
             },
-            trailingContent = { Checkbox(checked = checked, onCheckedChange = null) },
+            trailingContent = { ThemeMotion { Checkbox(checked = checked, onCheckedChange = null) } },
             colors = groupedRowColors()
         ) {
             Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
