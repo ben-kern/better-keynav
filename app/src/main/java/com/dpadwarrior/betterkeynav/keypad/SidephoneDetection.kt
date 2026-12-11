@@ -2,16 +2,8 @@ package com.dpadwarrior.betterkeynav.keypad
 
 /** Framework-free detection rules, so they run in plain JVM tests. */
 object SidephoneDetection {
-
-    /**
-     * FILLER: the real `Build.MODEL` / `Build.DEVICE` of a Sidephone isn't known yet. Read both
-     * from the `KeypadMonitor` startup log line (or `adb shell getprop ro.product.model` /
-     * `ro.product.device`) on the device and put them in [SIDEPHONE_MODELS].
-     */
-    const val SIDEPHONE_MODEL_PLACEHOLDER = "CHANGE_ME_SIDEPHONE_MODEL"
-
     /** Values of `Build.MODEL` or `Build.DEVICE` that identify a Sidephone (case-insensitive). */
-    val SIDEPHONE_MODELS: Set<String> = setOf(SIDEPHONE_MODEL_PLACEHOLDER)
+    val SIDEPHONE_MODELS: Set<String> = setOf("SP01_FE_US")
 
     fun isSidephone(model: String?, device: String?): Boolean =
         listOfNotNull(model, device).any { value ->

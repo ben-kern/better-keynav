@@ -50,7 +50,7 @@ class KeypadMonitor(context: Context) {
     }
 
     private fun inputDeviceNames(): List<String> =
-        inputManager.inputDeviceIds.mapNotNull { id -> InputDevice.getDevice(id)?.name }
+        inputManager.inputDeviceIds.toList().mapNotNull { id -> InputDevice.getDevice(id)?.name }
 
     private companion object {
         const val TAG = "KeypadMonitor"

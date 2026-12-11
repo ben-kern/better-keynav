@@ -4,7 +4,6 @@ import androidx.datastore.core.DataMigration
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.toMutablePreferences
 
 /**
  * Moves the old single global set of key bindings into the per-profile layout: every legacy
