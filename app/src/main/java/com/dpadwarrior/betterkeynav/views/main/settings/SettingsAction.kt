@@ -1,5 +1,7 @@
 package com.dpadwarrior.betterkeynav.views.main.settings
 
+import com.dpadwarrior.betterkeynav.keypad.BindingProfile
+import com.dpadwarrior.betterkeynav.keypad.KeyBindingTarget
 import com.dpadwarrior.betterkeynav.accessibility.AppFilterMode
 import com.dpadwarrior.betterkeynav.accessibility.QuickJumpHintStyle
 
@@ -15,7 +17,10 @@ sealed class SettingsAction {
     data class SetDpadMode(val enabled: Boolean) : SettingsAction()
     data class SetHintStyle(val style: QuickJumpHintStyle) : SettingsAction()
 
-    /** Binds [keyCode] to [target], or unbinds it when null. */
+    /** Chooses which profile's bindings the settings rows show and edit. */
+    data class SetEditingProfile(val profile: BindingProfile) : SettingsAction()
+
+    /** Binds [keyCode] to [target] in the profile being edited, or unbinds it when null. */
     data class SetKey(val target: KeyBindingTarget, val keyCode: Int?) : SettingsAction()
 
     data class SetAppFilterMode(val feature: AppFilterFeature, val mode: AppFilterMode) : SettingsAction()

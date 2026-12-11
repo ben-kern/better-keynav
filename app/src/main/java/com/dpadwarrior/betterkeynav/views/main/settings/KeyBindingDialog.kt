@@ -1,5 +1,6 @@
 package com.dpadwarrior.betterkeynav.views.main.settings
 
+import com.dpadwarrior.betterkeynav.keypad.KeyBindingTarget
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement

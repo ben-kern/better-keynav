@@ -6,53 +6,62 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dpadwarrior.betterkeynav.BetterKeyNav
 import com.dpadwarrior.betterkeynav.accessibility.QuickJumpHintStyle
+import com.dpadwarrior.betterkeynav.keypad.BindingProfile
+import com.dpadwarrior.betterkeynav.keypad.KeyBindingTarget
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalCoroutinesApi::class) // flatMapLatest
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefs = (application as BetterKeyNav).preferences
+    private val keypadMonitor = (application as BetterKeyNav).keypadMonitor
     private val shizukuKeyInjector = (application as BetterKeyNav).shizukuKeyInjector
 
-    private val dpadKeyCodes = combine(
-        prefs.dpadUpKeyCode,
-        prefs.dpadDownKeyCode,
-        prefs.dpadLeftKeyCode,
-        prefs.dpadRightKeyCode,
-        prefs.dpadSelectKeyCode
-    ) { up, down, left, right, select -> DpadKeyCodes(up, down, left, right, select) }
+    private val availableProfiles = BindingProfile.available(keypadMonitor.isSidephone)
 
-    private val globalActionKeyCodes = combine(
-        prefs.openNotificationsKeyCode,
-        prefs.openQuickSettingsKeyCode
-    ) { notifications, quickSettings -> GlobalActionKeyCodes(notifications, quickSettings) }
+    /** The profile in effect: an attached Sidephone keypad's, otherwise the chosen style's. */
+    private val activeProfile = combine(prefs.quickJumpHintStyle, keypadMonitor.attachedKeypad) { style, keypad ->
+        BindingProfile.resolve(style, keypad)
+    }.distinctUntilChanged()
+
+    /** A profile the user picked to edit instead of the active one; null follows the active one. */
+    private val pickedProfile = MutableStateFlow<BindingProfile?>(null)
+
+    private val profiles = combine(activeProfile, pickedProfile) { active, picked ->
+        ProfileSelection(active = active, editing = picked ?: active)
+    }.distinctUntilChanged()
+
+    private val editedBindings = profiles
+        .map { it.editing }
+        .distinctUntilChanged()
+        .flatMapLatest { prefs.keyBindings(it) }
 
     val uiState = combine(
         prefs.isAppEnabled,
-        prefs.jumpToFirstKeyCode,
-        prefs.jumpToLastKeyCode
-    ) { appEnabled, jumpToFirst, jumpToLast ->
-        SettingsState(appEnabled, jumpToFirst = jumpToFirst, jumpToLast = jumpToLast)
-    }.combine(prefs.quickJumpKeyCode) { state, quickJump ->
-        state.copy(quickJump = quickJump)
-    }.combine(prefs.quickJumpHintStyle) { state, quickJumpHintStyle ->
-        state.copy(quickJumpHintStyle = quickJumpHintStyle)
-    }.combine(prefs.clickModifierKeyCode) { state, clickModifierKeyCode ->
-        state.copy(clickModifierKeyCode = clickModifierKeyCode)
-    }.combine(prefs.touchLockKeyCode) { state, touchLockKeyCode ->
-        state.copy(touchLockKeyCode = touchLockKeyCode)
-    }.combine(prefs.touchLockAppFilterMode) { state, mode ->
-        state.copy(touchLockAppFilterMode = mode)
-    }.combine(prefs.touchLockAppList) { state, packages ->
-        state.copy(touchLockAppList = packages)
-    }.combine(prefs.isFocusHighlightEnabled) { state, focusHighlightEnabled ->
-        state.copy(focusHighlightEnabled = focusHighlightEnabled)
+        prefs.quickJumpHintStyle,
+        prefs.touchLockAppFilterMode,
+        prefs.touchLockAppList,
+        prefs.isFocusHighlightEnabled
+    ) { appEnabled, quickJumpHintStyle, touchLockMode, touchLockApps, focusHighlightEnabled ->
+        SettingsState(
+            appEnabled = appEnabled,
+            quickJumpHintStyle = quickJumpHintStyle,
+            touchLockAppFilterMode = touchLockMode,
+            touchLockAppList = touchLockApps,
+            focusHighlightEnabled = focusHighlightEnabled,
+            availableProfiles = availableProfiles
+        )
     }.combine(prefs.focusHighlightAppFilterMode) { state, mode ->
         state.copy(focusHighlightAppFilterMode = mode)
     }.combine(prefs.focusHighlightAppList) { state, packages ->
@@ -61,19 +70,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         state.copy(dpadModeEnabled = dpadModeEnabled)
     }.combine(prefs.isScrollTallFocusEnabled) { state, scrollTallFocusEnabled ->
         state.copy(scrollTallFocusEnabled = scrollTallFocusEnabled)
-    }.combine(dpadKeyCodes) { state, codes ->
-        state.copy(
-            dpadUp = codes.up,
-            dpadDown = codes.down,
-            dpadLeft = codes.left,
-            dpadRight = codes.right,
-            dpadSelect = codes.select
-        )
-    }.combine(globalActionKeyCodes) { state, codes ->
-        state.copy(
-            openNotifications = codes.openNotifications,
-            openQuickSettings = codes.openQuickSettings
-        )
+    }.combine(profiles) { state, selection ->
+        state.copy(activeProfile = selection.active, editingProfile = selection.editing)
+    }.combine(editedBindings) { state, bindings ->
+        state.withKeyBindings(bindings)
     }.combine(shizukuKeyInjector.state) { state, shizukuState ->
         state.copy(shizukuState = shizukuState)
     }.map { state ->
@@ -96,6 +96,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
             is SettingsAction.SetScrollTallFocus -> launch { prefs.setScrollTallFocusEnabled(action.enabled) }
             is SettingsAction.SetDpadMode -> launch { prefs.setDpadModeEnabled(action.enabled) }
             is SettingsAction.SetHintStyle -> setQuickJumpHintStyle(action.style)
+            is SettingsAction.SetEditingProfile -> setEditingProfile(action.profile)
             is SettingsAction.SetKey -> launch { bindKey(action.target, action.keyCode) }
             is SettingsAction.SetAppFilterMode -> launch {
                 when (action.feature) {
@@ -121,33 +122,24 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         launch { prefs.setQuickJumpHintStyle(style) }
     }
 
-    /**
-     * One key, one action: binding a key that another action already uses unbinds it there
-     * (the binding dialog warns about this before the user confirms).
-     */
-    private suspend fun bindKey(target: KeyBindingTarget, keyCode: Int?) {
-        if (keyCode != null) {
-            KeyConflicts.ownersOf(keyCode, uiState.value.keyBindings, except = target)
-                .forEach { setKeyCode(it, null) }
-        }
-        setKeyCode(target, keyCode)
+    /** Picking the active profile goes back to following it, as the active profile can change. */
+    private fun setEditingProfile(profile: BindingProfile) {
+        pickedProfile.value = profile.takeIf { it in availableProfiles && it != uiState.value.activeProfile }
     }
 
-    private suspend fun setKeyCode(target: KeyBindingTarget, keyCode: Int?) {
-        when (target) {
-            KeyBindingTarget.QUICK_JUMP -> prefs.setQuickJumpKeyCode(keyCode)
-            KeyBindingTarget.CLICK_MODIFIER -> prefs.setClickModifierKeyCode(keyCode)
-            KeyBindingTarget.JUMP_TO_FIRST -> prefs.setJumpToFirstKeyCode(keyCode)
-            KeyBindingTarget.JUMP_TO_LAST -> prefs.setJumpToLastKeyCode(keyCode)
-            KeyBindingTarget.TOUCH_LOCK -> prefs.setTouchLockKeyCode(keyCode)
-            KeyBindingTarget.DPAD_UP -> prefs.setDpadUpKeyCode(keyCode)
-            KeyBindingTarget.DPAD_DOWN -> prefs.setDpadDownKeyCode(keyCode)
-            KeyBindingTarget.DPAD_LEFT -> prefs.setDpadLeftKeyCode(keyCode)
-            KeyBindingTarget.DPAD_RIGHT -> prefs.setDpadRightKeyCode(keyCode)
-            KeyBindingTarget.DPAD_SELECT -> prefs.setDpadSelectKeyCode(keyCode)
-            KeyBindingTarget.OPEN_NOTIFICATIONS -> prefs.setOpenNotificationsKeyCode(keyCode)
-            KeyBindingTarget.OPEN_QUICK_SETTINGS -> prefs.setOpenQuickSettingsKeyCode(keyCode)
+    /**
+     * One key, one action: binding a key that another action already uses unbinds it there
+     * (the binding dialog warns about this before the user confirms). Conflicts are per profile,
+     * and the whole change is one write so observers never see it half applied.
+     */
+    private suspend fun bindKey(target: KeyBindingTarget, keyCode: Int?) {
+        val state = uiState.value
+        val changes = mutableMapOf<KeyBindingTarget, Int?>()
+        if (keyCode != null) {
+            KeyConflicts.ownersOf(keyCode, state.keyBindings, except = target).forEach { changes[it] = null }
         }
+        changes[target] = keyCode
+        prefs.setKeyCodes(state.editingProfile, changes)
     }
 
     private fun launch(block: suspend () -> Unit) {
@@ -170,15 +162,4 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 }
 
-private data class GlobalActionKeyCodes(
-    val openNotifications: Int?,
-    val openQuickSettings: Int?
-)
-
-private data class DpadKeyCodes(
-    val up: Int?,
-    val down: Int?,
-    val left: Int?,
-    val right: Int?,
-    val select: Int?
-)
+private data class ProfileSelection(val active: BindingProfile, val editing: BindingProfile)

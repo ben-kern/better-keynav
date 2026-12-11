@@ -1,6 +1,7 @@
 package com.dpadwarrior.betterkeynav.accessibility.hints
 
 import com.dpadwarrior.betterkeynav.accessibility.QuickJumpHintStyle
+import com.dpadwarrior.betterkeynav.keypad.SidephoneKeypad
 
 /**
  * The characters available as Quick Jump hint labels, in label order. Kept framework-free (the
@@ -8,9 +9,10 @@ import com.dpadwarrior.betterkeynav.accessibility.QuickJumpHintStyle
  */
 object HintAlphabet {
 
-    fun base(style: QuickJumpHintStyle): List<Char> = when (style) {
+    fun base(style: QuickJumpHintStyle, keypad: SidephoneKeypad? = null): List<Char> = when (style) {
         QuickJumpHintStyle.NUMBERS -> ('0'..'9').toList()
         QuickJumpHintStyle.LETTERS -> ('A'..'Z').toList()
+        QuickJumpHintStyle.SIDEPHONE -> keypad?.hintChars.orEmpty()
     }
 
     /**
@@ -27,9 +29,10 @@ object HintAlphabet {
         style: QuickJumpHintStyle,
         excludedKeyCodes: Collection<Int>,
         charForKeyCode: (Int) -> Char?,
+        keypad: SidephoneKeypad? = null,
     ): List<Char> {
         val excludedChars = excludedKeyCodes.mapNotNullTo(HashSet()) { charForKeyCode(it)?.uppercaseChar() }
-        return base(style).filterNot { it in excludedChars }
+        return base(style, keypad).filterNot { it in excludedChars }
     }
 
     /** Index of [typed] in [alphabet] (case-insensitive), or null if it isn't a hint character. */

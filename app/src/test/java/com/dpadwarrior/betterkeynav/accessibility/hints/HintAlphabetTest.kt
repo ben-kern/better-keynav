@@ -2,6 +2,7 @@ package com.dpadwarrior.betterkeynav.accessibility.hints
 
 import android.view.KeyEvent
 import com.dpadwarrior.betterkeynav.accessibility.QuickJumpHintStyle
+import com.dpadwarrior.betterkeynav.keypad.SidephoneKeypad
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -26,6 +27,40 @@ class HintAlphabetTest {
         KeyEvent.KEYCODE_D,
         KeyEvent.KEYCODE_SPACE,
     )
+
+    private val sidephoneQwertyRemap = listOf(
+        KeyEvent.KEYCODE_T,
+        KeyEvent.KEYCODE_D,
+        KeyEvent.KEYCODE_J,
+        KeyEvent.KEYCODE_B,
+        KeyEvent.KEYCODE_G,
+    )
+
+    @Test
+    fun `given the Classic keypad, when building for Sidephone, then the digits are returned`() {
+        val alphabet = HintAlphabet.build(QuickJumpHintStyle.SIDEPHONE, emptyList(), qwerty, SidephoneKeypad.CLASSIC)
+
+        assertEquals(('0'..'9').toList(), alphabet)
+    }
+
+    @Test
+    fun `given the Compact QWERTY keypad, when building for Sidephone, then one letter per shared key in order`() {
+        val alphabet = HintAlphabet.build(QuickJumpHintStyle.SIDEPHONE, emptyList(), qwerty, SidephoneKeypad.COMPACT_QWERTY)
+
+        assertEquals("QETUOADGJLZCBM".toList(), alphabet)
+    }
+
+    @Test
+    fun `given remapped keys, when building for the Compact QWERTY keypad, then their letters are dropped`() {
+        val alphabet = HintAlphabet.build(QuickJumpHintStyle.SIDEPHONE, sidephoneQwertyRemap, qwerty, SidephoneKeypad.COMPACT_QWERTY)
+
+        assertEquals("QEUOALZCM".toList(), alphabet)
+    }
+
+    @Test
+    fun `given no keypad, when building for Sidephone, then there are no hints`() {
+        assertEquals(emptyList<Char>(), HintAlphabet.build(QuickJumpHintStyle.SIDEPHONE, emptyList(), qwerty))
+    }
 
     @Test
     fun `given no exclusions, when building, then the full base alphabet is returned in order`() {

@@ -34,13 +34,19 @@ import com.dpadwarrior.betterkeynav.accessibility.scroll.TallFocusScrollDecision
 import com.dpadwarrior.betterkeynav.accessibility.scroll.VerticalDirection
 import com.dpadwarrior.betterkeynav.accessibility.scroll.accessibilityActionId
 import com.dpadwarrior.betterkeynav.accessibility.scroll.toScrollNode
+import com.dpadwarrior.betterkeynav.keypad.BindingProfile
+import com.dpadwarrior.betterkeynav.keypad.KeyBindingTarget
+import com.dpadwarrior.betterkeynav.keypad.SidephoneKeypad
 import com.dpadwarrior.betterkeynav.shizuku.ShizukuKeyInjector
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
 
 @SuppressLint("AccessibilityPolicy")
@@ -181,6 +187,7 @@ class BetterKeyNavAccessibilityService : AccessibilityService() {
     // hint overlay for that same press.
     private var quickJumpKeyUpToSwallow: Int? = null
     private val quickJumpHintStyle = AtomicReference(QuickJumpHintStyle.NUMBERS)
+    private val attachedKeypad = AtomicReference<SidephoneKeypad?>(null)
 
     // Set when a d-pad DOWN press scrolled the focused element instead of moving focus (see
     // tryScrollWithinFocused): the matching key UP is swallowed too, so the app never sees half
@@ -947,9 +954,14 @@ class BetterKeyNavAccessibilityService : AccessibilityService() {
             KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD)
         }
         val excluded = remappedDpadKeyCodes() + listOfNotNull(activeClickModifier())
-        return HintAlphabet.build(quickJumpHintStyle.get(), excluded) { keyCode ->
-            keyCharacterMap.get(keyCode, 0).takeIf { it > 0 }?.toChar()
-        }
+        val keypad = attachedKeypad.get()
+        val style = if (keypad != null) QuickJumpHintStyle.SIDEPHONE else quickJumpHintStyle.get()
+        return HintAlphabet.build(
+            style,
+            excluded,
+            charForKeyCode = { keyCode -> keyCharacterMap.get(keyCode, 0).takeIf { it > 0 }?.toChar() },
+            keypad = keypad,
+        )
     }
 
     /** Keys currently remapped to d-pad functions - none while d-pad remapping is switched off. */
@@ -1172,12 +1184,14 @@ class BetterKeyNavAccessibilityService : AccessibilityService() {
         return last
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     override fun onServiceConnected() {
         super.onServiceConnected()
         // Connect to Shizuku now, not on the first remapped key press, so the input manager
         // binder is already set up and a press that arrives early has somewhere to go.
         shizukuKeyInjector
         val prefs = (application as BetterKeyNav).preferences
+        val keypadMonitor = (application as BetterKeyNav).keypadMonitor
         serviceScope.launch { prefs.isAppEnabled.collect { enabled ->
             appEnabled.set(enabled)
             if (!enabled) {
@@ -1197,17 +1211,21 @@ class BetterKeyNavAccessibilityService : AccessibilityService() {
         serviceScope.launch { prefs.focusHighlightAppList.collect { focusHighlightAppList.set(it) } }
         serviceScope.launch { prefs.isDpadModeEnabled.collect { dpadModeEnabled.set(it) } }
         serviceScope.launch { prefs.isScrollTallFocusEnabled.collect { scrollTallFocusEnabled.set(it) } }
-        serviceScope.launch { prefs.jumpToFirstKeyCode.collect { jumpToFirstKeyCode.set(it) } }
-        serviceScope.launch { prefs.jumpToLastKeyCode.collect { jumpToLastKeyCode.set(it) } }
-        serviceScope.launch { prefs.quickJumpKeyCode.collect { quickJumpKeyCode.set(it) } }
         serviceScope.launch { prefs.quickJumpHintStyle.collect { quickJumpHintStyle.set(it) } }
-        serviceScope.launch { prefs.clickModifierKeyCode.collect { keyCode ->
-            // A rebind invalidates any held/consumed state tracked for the old key.
-            if (keyCode != clickModifierKeyCode.getAndSet(keyCode)) {
+        serviceScope.launch { keypadMonitor.attachedKeypad.collect { keypad ->
+            // A hint session's alphabet and key meanings belong to the keypad it was opened on.
+            if (keypad != attachedKeypad.getAndSet(keypad)) {
+                exitQuickJump()
                 clickModifierHeld = false
                 clickModifierDownConsumed = false
             }
         } }
+        // The key bindings in effect follow the active profile: an attached Sidephone keypad's,
+        // otherwise the chosen hint style's. Switching profiles swaps all twelve bindings at once.
+        val activeProfile = combine(prefs.quickJumpHintStyle, keypadMonitor.attachedKeypad) { style, keypad ->
+            BindingProfile.resolve(style, keypad)
+        }
+        serviceScope.launch { activeProfile.flatMapLatest { prefs.keyBindings(it) }.collect(::applyKeyBindings) }
         serviceScope.launch { prefs.touchLockAppFilterMode.collect {
             touchLockAppFilterMode.set(it)
             syncTouchBlocking()
@@ -1216,17 +1234,29 @@ class BetterKeyNavAccessibilityService : AccessibilityService() {
             touchLockAppList.set(it)
             syncTouchBlocking()
         } }
-        serviceScope.launch { prefs.touchLockKeyCode.collect { keyCode ->
-            // Never leave the screen locked with no key that can unlock it.
-            if (keyCode != touchLockKeyCode.getAndSet(keyCode)) cancelTouchLock()
-        } }
-        serviceScope.launch { prefs.dpadUpKeyCode.collect { dpadUpKeyCode.set(it) } }
-        serviceScope.launch { prefs.dpadDownKeyCode.collect { dpadDownKeyCode.set(it) } }
-        serviceScope.launch { prefs.dpadLeftKeyCode.collect { dpadLeftKeyCode.set(it) } }
-        serviceScope.launch { prefs.dpadRightKeyCode.collect { dpadRightKeyCode.set(it) } }
-        serviceScope.launch { prefs.dpadSelectKeyCode.collect { dpadSelectKeyCode.set(it) } }
-        serviceScope.launch { prefs.openNotificationsKeyCode.collect { openNotificationsKeyCode.set(it) } }
-        serviceScope.launch { prefs.openQuickSettingsKeyCode.collect { openQuickSettingsKeyCode.set(it) } }
+    }
+
+    private fun applyKeyBindings(bindings: Map<KeyBindingTarget, Int?>) {
+        jumpToFirstKeyCode.set(bindings[KeyBindingTarget.JUMP_TO_FIRST])
+        jumpToLastKeyCode.set(bindings[KeyBindingTarget.JUMP_TO_LAST])
+        quickJumpKeyCode.set(bindings[KeyBindingTarget.QUICK_JUMP])
+        dpadUpKeyCode.set(bindings[KeyBindingTarget.DPAD_UP])
+        dpadDownKeyCode.set(bindings[KeyBindingTarget.DPAD_DOWN])
+        dpadLeftKeyCode.set(bindings[KeyBindingTarget.DPAD_LEFT])
+        dpadRightKeyCode.set(bindings[KeyBindingTarget.DPAD_RIGHT])
+        dpadSelectKeyCode.set(bindings[KeyBindingTarget.DPAD_SELECT])
+        openNotificationsKeyCode.set(bindings[KeyBindingTarget.OPEN_NOTIFICATIONS])
+        openQuickSettingsKeyCode.set(bindings[KeyBindingTarget.OPEN_QUICK_SETTINGS])
+
+        // A rebind invalidates any held/consumed state tracked for the old key.
+        val clickModifier = bindings[KeyBindingTarget.CLICK_MODIFIER]
+        if (clickModifier != clickModifierKeyCode.getAndSet(clickModifier)) {
+            clickModifierHeld = false
+            clickModifierDownConsumed = false
+        }
+        // Never leave the screen locked with no key that can unlock it.
+        val touchLock = bindings[KeyBindingTarget.TOUCH_LOCK]
+        if (touchLock != touchLockKeyCode.getAndSet(touchLock)) cancelTouchLock()
     }
 
     override fun onDestroy() {

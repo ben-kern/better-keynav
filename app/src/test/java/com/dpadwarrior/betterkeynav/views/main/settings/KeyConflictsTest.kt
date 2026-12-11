@@ -1,5 +1,6 @@
 package com.dpadwarrior.betterkeynav.views.main.settings
 
+import com.dpadwarrior.betterkeynav.keypad.KeyBindingTarget
 import android.view.KeyEvent
 import org.junit.Assert.assertEquals
 import org.junit.Test

@@ -1,5 +1,7 @@
 package com.dpadwarrior.betterkeynav.views.main.settings
 
+import com.dpadwarrior.betterkeynav.keypad.BindingProfile
+import com.dpadwarrior.betterkeynav.keypad.KeyBindingTarget
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +32,25 @@ fun SettingsList(
     val dimmed = !state.appEnabled
 
     Column {
+        SettingsSection(title = "Key profile") {
+            row {
+                SettingRow(
+                    stop = FocusStop.KEY_PROFILE,
+                    stops = stops,
+                    title = "Editing key bindings for",
+                    description = state.profileDescription(),
+                    onClick = { onAction(SettingsAction.SetEditingProfile(state.nextProfile())) },
+                    dimmed = dimmed
+                ) {
+                    Text(
+                        text = state.editingProfile.label + if (state.editingIsActive) " (active)" else "",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+
         SettingsSection(title = "Quick Jump") {
             row {
                 KeyBindingRow(
@@ -47,7 +68,9 @@ fun SettingsList(
                     stop = FocusStop.HINT_STYLE,
                     stops = stops,
                     title = "Hint style",
-                    description = "Numbers for T9 keypads, Letters for QWERTY keyboards",
+                    description = state.activeProfile.keypad?.let {
+                        "${it.label} keypad attached: it sets the hints. This applies when none is attached"
+                    } ?: "Numbers for T9 keypads, Letters for QWERTY keyboards",
                     onClick = { onAction(SettingsAction.SetHintStyle(state.quickJumpHintStyle.other)) },
                     dimmed = dimmed
                 ) {
@@ -200,13 +223,30 @@ private val QuickJumpHintStyle.label: String
     get() = when (this) {
         QuickJumpHintStyle.NUMBERS -> "Numbers"
         QuickJumpHintStyle.LETTERS -> "Letters"
+        QuickJumpHintStyle.SIDEPHONE -> "Sidephone keypad"
     }
 
+// The toggle only flips between the two choosable styles; SIDEPHONE is derived, never chosen.
 private val QuickJumpHintStyle.other: QuickJumpHintStyle
     get() = when (this) {
-        QuickJumpHintStyle.NUMBERS -> QuickJumpHintStyle.LETTERS
         QuickJumpHintStyle.LETTERS -> QuickJumpHintStyle.NUMBERS
+        QuickJumpHintStyle.NUMBERS, QuickJumpHintStyle.SIDEPHONE -> QuickJumpHintStyle.LETTERS
     }
+
+private val SettingsState.editingIsActive: Boolean
+    get() = editingProfile == activeProfile
+
+/** The next profile in [SettingsState.availableProfiles] after the one being edited, wrapping. */
+private fun SettingsState.nextProfile(): BindingProfile {
+    val index = availableProfiles.indexOf(editingProfile)
+    return availableProfiles[(index + 1) % availableProfiles.size]
+}
+
+private fun SettingsState.profileDescription(): String = when {
+    editingIsActive -> "These bindings are in use now"
+    else -> "Not in use: " + (editingProfile.keypad?.let { "attach the ${it.label} keypad" }
+        ?: "set Hint style to ${editingProfile.label}") + " to use these"
+}
 
 fun appFilterSummary(mode: AppFilterMode, count: Int): String = when {
     mode == AppFilterMode.ALL_EXCEPT_SELECTED && count == 0 -> "All apps"

@@ -1,5 +1,7 @@
 package com.dpadwarrior.betterkeynav.views.main.settings
 
+import com.dpadwarrior.betterkeynav.keypad.KeyBindingTarget
+
 /**
  * Finds keys bound to more than one action. Pure, so the ViewModel, the rows and the binding
  * dialog all share one definition of what a conflict is.
